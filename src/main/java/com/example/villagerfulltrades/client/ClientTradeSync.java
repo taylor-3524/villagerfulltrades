@@ -1,5 +1,6 @@
 package com.example.villagerfulltrades.client;
 
+import com.example.villagerfulltrades.VftLayout;
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
 import com.example.villagerfulltrades.net.SyncVillagerProgressPayload;
@@ -183,8 +184,8 @@ public final class ClientTradeSync {
 
     public int maxScrollRow() {
         int count = this.filteredEntries().size();
-        int rows = (count + 8) / 9;
-        return Math.max(0, rows - 3);
+        int rows = (count + VftLayout.COLS - 1) / VftLayout.COLS;
+        return Math.max(0, rows - VftLayout.ROWS);
     }
 
     public List<TradeEntry> filteredEntries() {

@@ -645,7 +645,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     }
 
     private int dialogY() {
-        return 54;
+        return (VftLayout.IMAGE_HEIGHT - DIALOG_H) / 2;
     }
 
     private void renderDialog(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
