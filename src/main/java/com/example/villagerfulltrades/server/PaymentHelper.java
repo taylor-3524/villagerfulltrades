@@ -1,0 +1,378 @@
+package com.example.villagerfulltrades.server;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+
+/**
+ * Component-sensitive payment slot helpers: classification, filling, returning and inventory space simulation.
+ */
+public final class PaymentHelper {
+    public enum PaymentCheck {
+        VALID,
+        INSUFFICIENT,
+        MISMATCH
+    }
+
+    private PaymentHelper() {
+    }
+
+    public static PaymentCheck classify(MerchantOffer offer, ItemStack slot0, ItemStack slot1) {
+        if (offer.satisfiedBy(slot0, slot1) || offer.satisfiedBy(slot1, slot0)) {
+            return PaymentCheck.VALID;
+        }
+        ItemCost costA = offer.getItemCostA();
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isEmpty()) {
+            boolean s0Empty = slot0.isEmpty();
+            boolean s1Empty = slot1.isEmpty();
+            if ((!s0Empty && !costA.test(slot0)) || (!s1Empty && !costA.test(slot1))) {
+                return PaymentCheck.MISMATCH;
+            }
+            if (!s0Empty && !s1Empty) {
+                return PaymentCheck.MISMATCH;
+            }
+            return PaymentCheck.INSUFFICIENT;
+        }
+        ItemCost costB = costBOpt.get();
+        if (slot0.isEmpty() && slot1.isEmpty()) {
+            return PaymentCheck.INSUFFICIENT;
+        }
+        boolean a0 = !slot0.isEmpty() && costA.test(slot0);
+        boolean b0 = !slot0.isEmpty() && costB.test(slot0);
+        boolean a1 = !slot1.isEmpty() && costA.test(slot1);
+        boolean b1 = !slot1.isEmpty() && costB.test(slot1);
+        if ((!slot0.isEmpty() && !a0 && !b0) || (!slot1.isEmpty() && !a1 && !b1)) {
+            return PaymentCheck.MISMATCH;
+        }
+        if (slot0.isEmpty() || slot1.isEmpty()) {
+            return PaymentCheck.INSUFFICIENT;
+        }
+        if (!(a0 && b1) && !(b0 && a1)) {
+            return PaymentCheck.MISMATCH;
+        }
+        return PaymentCheck.INSUFFICIENT;
+    }
+
+    /** Combined inventory + payment slots have at least one complete payment set. */
+    public static boolean canAffordOneSet(Player player, MerchantOffer offer, SimpleContainer tc) {
+        ItemCost costA = offer.getItemCostA();
+        int needA = offer.getCostA().getCount();
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        int needB = costBOpt.map(ItemCost::count).orElse(0);
+        int haveA = 0;
+        int haveB = 0;
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (costA.test(stack)) {
+                haveA += stack.getCount();
+            }
+            if (costBOpt.isPresent() && costBOpt.get().test(stack)) {
+                haveB += stack.getCount();
+            }
+        }
+        if (tc != null) {
+            for (int i = 0; i < 2; i++) {
+                ItemStack stack = tc.getItem(i);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                if (costA.test(stack)) {
+                    haveA += stack.getCount();
+                }
+                if (costBOpt.isPresent() && costBOpt.get().test(stack)) {
+                    haveB += stack.getCount();
+                }
+            }
+        }
+        return haveA >= needA && (costBOpt.isEmpty() || haveB >= needB);
+    }
+
+    /** Standard slot assignment: returns [slotForCostA, slotForCostB or -1]. */
+    public static int[] standardSlotAssignment(MerchantOffer offer) {
+        ItemCost costA = offer.getItemCostA();
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isEmpty()) {
+            return new int[]{0, -1};
+        }
+        ItemCost costB = costBOpt.get();
+        boolean aEmerald = costA.item().value() == Items.EMERALD;
+        boolean bEmerald = costB.item().value() == Items.EMERALD;
+        if (aEmerald != bEmerald) {
+            return aEmerald ? new int[]{1, 0} : new int[]{0, 1};
+        }
+        return new int[]{0, 1};
+    }
+
+    public static int slotCap(ItemCost cost) {
+        return Math.min(64, cost.item().value().getDefaultMaxStackSize());
+    }
+
+    /** Runs the all-or-nothing return of both payment slots into the player inventory. */
+    public static boolean returnSlotsToInventory(Player player, SimpleContainer tc) {
+        ItemStack s0 = tc.getItem(0);
+        ItemStack s1 = tc.getItem(1);
+        if (s0.isEmpty() && s1.isEmpty()) {
+            return true;
+        }
+        List<ItemStack> sim = snapshotInventory(player.getInventory());
+        if (!s0.isEmpty() && !simulateAdd(sim, s0)) {
+            return false;
+        }
+        if (!s1.isEmpty() && !simulateAdd(sim, s1)) {
+            return false;
+        }
+        if (!s0.isEmpty()) {
+            ItemStack copy = s0.copy();
+            addToInventory(player, copy);
+        }
+        if (!s1.isEmpty()) {
+            ItemStack copy = s1.copy();
+            addToInventory(player, copy);
+        }
+        tc.setItem(0, ItemStack.EMPTY);
+        tc.setItem(1, ItemStack.EMPTY);
+        return true;
+    }
+
+    /** Normal click: move exactly one payment set into the standard slots. */
+    public static boolean fillSingle(Player player, SimpleContainer tc, MerchantOffer offer) {
+        int[] assign = standardSlotAssignment(offer);
+        ItemCost costA = offer.getItemCostA();
+        int needA = offer.getCostA().getCount();
+        ItemStack stackA = takeFromInventory(player, costA, ItemStack.EMPTY, needA);
+        if (stackA.getCount() < needA) {
+            returnToInventory(player, stackA);
+            return false;
+        }
+        tc.setItem(assign[0], stackA);
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isPresent()) {
+            int needB = costBOpt.get().count();
+            ItemStack stackB = takeFromInventory(player, costBOpt.get(), ItemStack.EMPTY, needB);
+            if (stackB.getCount() < needB) {
+                returnToInventory(player, stackB);
+                return false;
+            }
+            tc.setItem(assign[1], stackB);
+        }
+        return true;
+    }
+
+    /** Shift click: fill both standard slots as much as possible up to each slot's stack limit. */
+    public static boolean fillShiftMax(Player player, SimpleContainer tc, MerchantOffer offer) {
+        int[] assign = standardSlotAssignment(offer);
+        ItemCost costA = offer.getItemCostA();
+        int capA = slotCap(costA);
+        ItemStack stackA = takeFromInventory(player, costA, ItemStack.EMPTY, capA);
+        stackA.limitSize(Math.min(64, stackA.getMaxStackSize()));
+        if (!stackA.isEmpty()) {
+            tc.setItem(assign[0], stackA);
+        }
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isPresent()) {
+            ItemCost costB = costBOpt.get();
+            int capB = slotCap(costB);
+            ItemStack stackB = takeFromInventory(player, costB, ItemStack.EMPTY, capB);
+            stackB.limitSize(Math.min(64, stackB.getMaxStackSize()));
+            if (!stackB.isEmpty()) {
+                tc.setItem(assign[1], stackB);
+            }
+        }
+        return true;
+    }
+
+    /** Batch: tops up existing payment slots to the required amount, respecting their current placement. */
+    public static boolean refillForBatch(Player player, SimpleContainer tc, MerchantOffer offer) {
+        ItemCost costA = offer.getItemCostA();
+        int needA = offer.getCostA().getCount();
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isEmpty()) {
+            ItemStack s0 = tc.getItem(0);
+            ItemStack s1 = tc.getItem(1);
+            int slot = !s0.isEmpty() ? 0 : (!s1.isEmpty() ? 1 : 0);
+            return topUpSlot(player, tc, slot, costA, needA);
+        }
+        ItemCost costB = costBOpt.get();
+        int needB = costB.count();
+        ItemStack s0 = tc.getItem(0);
+        ItemStack s1 = tc.getItem(1);
+        int slotA;
+        int slotB;
+        if (s0.isEmpty() && s1.isEmpty()) {
+            int[] std = standardSlotAssignment(offer);
+            slotA = std[0];
+            slotB = std[1];
+        } else if (s0.isEmpty()) {
+            if (costB.test(s1) && !costA.test(s1)) {
+                slotB = 1;
+                slotA = 0;
+            } else if (costA.test(s1) && !costB.test(s1)) {
+                slotA = 1;
+                slotB = 0;
+            } else {
+                int[] std = standardSlotAssignment(offer);
+                slotA = std[0];
+                slotB = std[1];
+            }
+        } else if (s1.isEmpty()) {
+            if (costA.test(s0) && !costB.test(s0)) {
+                slotA = 0;
+                slotB = 1;
+            } else if (costB.test(s0) && !costA.test(s0)) {
+                slotB = 0;
+                slotA = 1;
+            } else {
+                int[] std = standardSlotAssignment(offer);
+                slotA = std[0];
+                slotB = std[1];
+            }
+        } else {
+            boolean order1 = costA.test(s0) && costB.test(s1);
+            boolean order2 = costB.test(s0) && costA.test(s1);
+            if (order1 && !order2) {
+                slotA = 0;
+                slotB = 1;
+            } else if (order2 && !order1) {
+                slotB = 0;
+                slotA = 1;
+            } else {
+                int[] std = standardSlotAssignment(offer);
+                slotA = std[0];
+                slotB = std[1];
+            }
+        }
+        boolean okA = topUpSlot(player, tc, slotA, costA, needA);
+        boolean okB = topUpSlot(player, tc, slotB, costB, needB);
+        return okA && okB;
+    }
+
+    private static boolean topUpSlot(Player player, SimpleContainer tc, int slotIndex, ItemCost cost, int need) {
+        ItemStack current = tc.getItem(slotIndex);
+        int target = Math.min(need, slotCap(cost));
+        if (current.getCount() >= target) {
+            return true;
+        }
+        int missing = target - current.getCount();
+        ItemStack taken = takeFromInventory(player, cost, current, missing);
+        if (taken.isEmpty()) {
+            return current.getCount() >= target;
+        }
+        if (current.isEmpty()) {
+            current = taken;
+        } else {
+            current.grow(taken.getCount());
+        }
+        tc.setItem(slotIndex, current);
+        return current.getCount() >= target;
+    }
+
+    /**
+     * Extracts up to maxAmount matching items from the player inventory (main inventory first, then hotbar).
+     * If existing is non-empty the extracted items must share its item+components.
+     */
+    private static ItemStack takeFromInventory(Player player, ItemCost cost, ItemStack existing, int maxAmount) {
+        int remaining = maxAmount;
+        ItemStack out = ItemStack.EMPTY;
+        Inventory inv = player.getInventory();
+        for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+            int start = pass == 0 ? 9 : 0;
+            int end = pass == 0 ? 36 : 9;
+            for (int i = start; i < end && remaining > 0; i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.isEmpty() || !cost.test(stack)) {
+                    continue;
+                }
+                ItemStack template = !existing.isEmpty() ? existing : out;
+                if (!template.isEmpty() && !ItemStack.isSameItemSameComponents(template, stack)) {
+                    continue;
+                }
+                int move = Math.min(remaining, stack.getCount());
+                if (out.isEmpty()) {
+                    out = stack.copyWithCount(move);
+                } else {
+                    out.grow(move);
+                }
+                stack.shrink(move);
+                remaining -= move;
+            }
+        }
+        return out;
+    }
+
+    public static boolean consumePayment(MerchantOffer offer, SimpleContainer tc) {
+        ItemStack s0 = tc.getItem(0);
+        ItemStack s1 = tc.getItem(1);
+        if (offer.take(s0, s1)) {
+            return true;
+        }
+        return offer.take(s1, s0);
+    }
+
+    public static boolean canAddToInventory(Player player, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return true;
+        }
+        List<ItemStack> sim = snapshotInventory(player.getInventory());
+        return simulateAdd(sim, stack);
+    }
+
+    public static void addToInventory(Player player, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemStack copy = stack.copy();
+        player.getInventory().add(copy);
+        if (!copy.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(copy, Prediction.SERVER_ONLY);
+        }
+    }
+
+    private static void returnToInventory(Player player, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        addToInventory(player, stack.copy());
+    }
+
+    private static List<ItemStack> snapshotInventory(Inventory inv) {
+        List<ItemStack> sim = new ArrayList<>(36);
+        for (int i = 0; i < 36; i++) {
+            sim.add(inv.getItem(i).copy());
+        }
+        return sim;
+    }
+
+    /** Simulates adding a stack to the 36-slot inventory snapshot; returns true if it fully fits. */
+    private static boolean simulateAdd(List<ItemStack> sim, ItemStack stack) {
+        ItemStack remaining = stack.copy();
+        for (int i = 0; i < sim.size() && !remaining.isEmpty(); i++) {
+            ItemStack s = sim.get(i);
+            if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, remaining) && s.getCount() < s.getMaxStackSize()) {
+                int move = Math.min(remaining.getCount(), s.getMaxStackSize() - s.getCount());
+                s.grow(move);
+                remaining.shrink(move);
+            }
+        }
+        for (int i = 0; i < sim.size() && !remaining.isEmpty(); i++) {
+            if (sim.get(i).isEmpty()) {
+                int move = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+                sim.set(i, remaining.copyWithCount(move));
+                remaining.shrink(move);
+            }
+        }
+        return remaining.isEmpty();
+    }
+}

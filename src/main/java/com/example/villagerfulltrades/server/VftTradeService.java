@@ -1,0 +1,594 @@
+package com.example.villagerfulltrades.server;
+
+import com.example.villagerfulltrades.menu.CustomMerchantMenu;
+import com.example.villagerfulltrades.menu.VftMenuProvider;
+import com.example.villagerfulltrades.net.ExecuteBatchPayload;
+import com.example.villagerfulltrades.net.SelectTradePayload;
+import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
+import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
+import com.example.villagerfulltrades.net.TakeResultPayload;
+import com.example.villagerfulltrades.net.TradeEntry;
+import com.example.villagerfulltrades.net.TradeFeedbackPayload;
+import com.example.villagerfulltrades.net.TradeSelectionPayload;
+import com.example.villagerfulltrades.net.UnlockTradePayload;
+import com.example.villagerfulltrades.trade.ExpandedTradeTemplate;
+import com.example.villagerfulltrades.trade.FullTradeManager;
+import com.example.villagerfulltrades.trade.VftOfferAccess;
+import com.example.villagerfulltrades.trade.VftVillagerAccess;
+import com.example.villagerfulltrades.trade.VillagerVftData;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Server-authoritative trade operations: sync, selection, unlocking, single/batch execution.
+ */
+public final class VftTradeService {
+    private VftTradeService() {
+    }
+
+    private record Resolved(
+            MerchantOffer offer,
+            @Nullable ExpandedTradeTemplate template,
+            int requiredLevel,
+            int unlockCostLevels,
+            boolean unlocked,
+            boolean soldOut
+    ) {
+    }
+
+    // ------------------------------------------------------------------
+    // Opening / syncing
+    // ------------------------------------------------------------------
+
+    public static void openTradingScreen(ServerPlayer player, AbstractVillager villager, Component title) {
+        if (!(villager.level() instanceof ServerLevel level)) {
+            return;
+        }
+        MerchantOffers offers = villager.getOffers();
+        if (FullTradeManager.data(villager).isFull()) {
+            FullTradeManager.prepareForOpen(villager, level);
+            offers = villager.getOffers();
+        }
+        if (offers.isEmpty()) {
+            villager.setTradingPlayer(null);
+            return;
+        }
+        OptionalInt id = player.openMenu(new VftMenuProvider(villager));
+        if (id.isPresent() && player.containerMenu instanceof CustomMerchantMenu menu) {
+            menu.vftSetSelectedTradeId(-1);
+            resync(player, menu);
+        }
+    }
+
+    public static void onVanillaOfferRefresh(ServerPlayer player, CustomMerchantMenu menu) {
+        if (player.containerMenu != menu) {
+            return;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.batchInProgress) {
+            return;
+        }
+        if (data.isFull()) {
+            FullTradeManager.absorbStates(villager);
+        }
+        resync(player, menu);
+    }
+
+    public static void onEntityRemoved(AbstractVillager villager) {
+        if (villager.level().isClientSide()) {
+            return;
+        }
+        if (villager.getTradingPlayer() instanceof ServerPlayer serverPlayer
+                && serverPlayer.containerMenu instanceof CustomMerchantMenu menu
+                && menu.vftMerchant() == villager) {
+            serverPlayer.closeContainer();
+        }
+        villager.setTradingPlayer(null);
+    }
+
+    public static void resync(ServerPlayer player, CustomMerchantMenu menu) {
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null || player.containerMenu != menu) {
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.isFull()) {
+            FullTradeManager.absorbStates(villager);
+        }
+        List<TradeEntry> entries = buildEntries(player, villager);
+        int selected = menu.vftSelectedTradeId();
+        if (selected != -1 && findEntry(entries, selected) == null) {
+            menu.vftSetSelectedTradeId(-1);
+        }
+        int syncId = menu.vftNextSyncId();
+        int total = entries.size();
+        int max = SyncTradesChunkPayload.MAX_ENTRIES;
+        int chunks = (total + max - 1) / max;
+        ServerPlayNetworking.send(player, new SyncTradesHeaderPayload(
+                menu.vftEntityId(), syncId, data.isLegacy(), FullTradeManager.currentLevel(villager), total, chunks
+        ));
+        for (int chunk = 0; chunk < chunks; chunk++) {
+            int from = chunk * max;
+            int to = Math.min(total, from + max);
+            ServerPlayNetworking.send(player, new SyncTradesChunkPayload(
+                    menu.vftEntityId(), syncId, chunk, new ArrayList<>(entries.subList(from, to))
+            ));
+        }
+        ServerPlayNetworking.send(player, new TradeSelectionPayload(menu.vftEntityId(), menu.vftSelectedTradeId()));
+        refreshPreview(player, menu);
+        menu.broadcastChanges();
+    }
+
+    private static @Nullable TradeEntry findEntry(List<TradeEntry> entries, int tradeId) {
+        for (TradeEntry entry : entries) {
+            if (entry.tradeId() == tradeId) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private static List<TradeEntry> buildEntries(ServerPlayer player, AbstractVillager villager) {
+        VillagerVftData data = FullTradeManager.data(villager);
+        List<TradeEntry> entries = new ArrayList<>();
+        MerchantOffers offers = villager.getOffers();
+        if (data.isFull()) {
+            int currentLevel = FullTradeManager.currentLevel(villager);
+            for (MerchantOffer offer : offers) {
+                int tradeId = ((VftOfferAccess) offer).vftTradeId();
+                ExpandedTradeTemplate template = FullTradeManager.template(villager, tradeId);
+                if (template == null || template.requiredLevel > currentLevel) {
+                    continue;
+                }
+                int unlockCost = template.unlockCostLevels;
+                boolean unlocked = unlockCost <= 0 || FullTradeManager.isUnlocked(villager, template, player.getUUID());
+                entries.add(new TradeEntry(
+                        tradeId,
+                        template.requiredLevel,
+                        unlockCost,
+                        unlocked,
+                        offer.getResult().copy(),
+                        offer.getCostA(),
+                        offer.getCostB(),
+                        offer.getXp(),
+                        offer.isOutOfStock()
+                ));
+            }
+        } else {
+            for (MerchantOffer offer : offers) {
+                int tradeId = data.legacyTradeId(offer);
+                entries.add(new TradeEntry(
+                        tradeId,
+                        0,
+                        0,
+                        true,
+                        offer.getResult().copy(),
+                        offer.getCostA(),
+                        offer.getCostB(),
+                        offer.getXp(),
+                        offer.isOutOfStock()
+                ));
+            }
+        }
+        return entries;
+    }
+
+    private static @Nullable Resolved resolve(ServerPlayer player, CustomMerchantMenu menu, int tradeId) {
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return null;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.isFull()) {
+            ExpandedTradeTemplate template = FullTradeManager.template(villager, tradeId);
+            if (template == null || template.requiredLevel > FullTradeManager.currentLevel(villager)) {
+                return null;
+            }
+            MerchantOffer offer = FullTradeManager.findFullOffer(villager, tradeId);
+            if (offer == null) {
+                return null;
+            }
+            boolean unlocked = FullTradeManager.isUnlocked(villager, template, player.getUUID());
+            return new Resolved(offer, template, template.requiredLevel, template.unlockCostLevels, unlocked, offer.isOutOfStock());
+        }
+        if (data.isLegacy()) {
+            for (MerchantOffer offer : villager.getOffers()) {
+                Integer id = data.peekLegacyTradeId(offer);
+                if (id != null && id == tradeId) {
+                    return new Resolved(offer, null, 0, 0, true, offer.isOutOfStock());
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void refreshPreview(ServerPlayer player, CustomMerchantMenu menu) {
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return;
+        }
+        int selected = menu.vftSelectedTradeId();
+        ItemStack preview = ItemStack.EMPTY;
+        if (selected != -1) {
+            Resolved resolved = resolve(player, menu, selected);
+            if (resolved == null) {
+                menu.vftSetSelectedTradeId(-1);
+            } else if (resolved.unlocked && !resolved.soldOut) {
+                preview = resolved.offer.getResult().copy();
+            }
+        }
+        menu.vftTradeContainer().setItem(CustomMerchantMenu.PREVIEW_SLOT, preview);
+    }
+
+    private static boolean isActiveMenu(ServerPlayer player, CustomMerchantMenu menu, int entityId) {
+        if (player.containerMenu != menu || menu.vftEntityId() != entityId) {
+            return false;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null || villager.getId() != entityId) {
+            return false;
+        }
+        if (!villager.isAlive() || villager.isRemoved()) {
+            return false;
+        }
+        if (!(player.level() instanceof ServerLevel) || villager.level() != player.level()) {
+            return false;
+        }
+        return villager.stillValid(player);
+    }
+
+    private static void feedback(ServerPlayer player, String message) {
+        ServerPlayNetworking.send(player, new TradeFeedbackPayload(message));
+    }
+
+    // ------------------------------------------------------------------
+    // Selection / unlocking
+    // ------------------------------------------------------------------
+
+    public static void handleSelectTrade(ServerPlayer player, SelectTradePayload payload) {
+        if (!(player.containerMenu instanceof CustomMerchantMenu menu)) {
+            return;
+        }
+        if (!isActiveMenu(player, menu, payload.entityId())) {
+            return;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.isFull()) {
+            FullTradeManager.absorbStates(villager);
+        }
+        Resolved resolved = resolve(player, menu, payload.tradeId());
+        if (resolved == null) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (!resolved.unlocked) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (resolved.soldOut) {
+            feedback(player, "该交易已售罄");
+            return;
+        }
+        MerchantOffer offer = resolved.offer;
+        if (!PaymentHelper.canAffordOneSet(player, offer, menu.vftTradeContainer())) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        SimpleContainer tc = menu.vftTradeContainer();
+        if (!PaymentHelper.returnSlotsToInventory(player, tc)) {
+            feedback(player, "背包已满，无法切换交易");
+            return;
+        }
+        boolean ok;
+        if (payload.mode() == SelectTradePayload.SHIFT_MAX_FILL) {
+            ok = PaymentHelper.fillShiftMax(player, tc, offer);
+        } else {
+            ok = PaymentHelper.fillSingle(player, tc, offer);
+        }
+        if (!ok) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        menu.vftSetSelectedTradeId(payload.tradeId());
+        ServerPlayNetworking.send(player, new TradeSelectionPayload(menu.vftEntityId(), payload.tradeId()));
+        refreshPreview(player, menu);
+        menu.broadcastChanges();
+    }
+
+    public static void handleUnlockTrade(ServerPlayer player, UnlockTradePayload payload) {
+        if (!(player.containerMenu instanceof CustomMerchantMenu menu)) {
+            return;
+        }
+        if (!isActiveMenu(player, menu, payload.entityId())) {
+            return;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (!(villager instanceof Villager)) {
+            // Wandering traders and legacy entities never require or accept unlocking.
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (!data.isFull()) {
+            return;
+        }
+        FullTradeManager.absorbStates(villager);
+        Resolved resolved = resolve(player, menu, payload.tradeId());
+        if (resolved == null || resolved.template == null) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        ExpandedTradeTemplate template = resolved.template;
+        if (template.requiredLevel > FullTradeManager.currentLevel(villager)) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        int cost = template.unlockCostLevels;
+        if (cost <= 0) {
+            menu.vftSetSelectedTradeId(payload.tradeId());
+            resync(player, menu);
+            return;
+        }
+        if (FullTradeManager.isUnlocked(villager, template, player.getUUID())) {
+            // Idempotent repeat: never deduct again; just make sure it is selected and resync.
+            menu.vftSetSelectedTradeId(payload.tradeId());
+            resync(player, menu);
+            return;
+        }
+        if (resolved.soldOut) {
+            feedback(player, "该交易已售罄");
+            return;
+        }
+        if (player.experienceLevel < cost) {
+            feedback(player, String.format(
+                    "等级不足：解锁需要 %d 级经验（当前 %d 级，还差 %d 级）",
+                    cost, player.experienceLevel, cost - player.experienceLevel
+            ));
+            return;
+        }
+        player.giveExperienceLevels(-cost);
+        FullTradeManager.addUnlock(villager, player.getUUID(), payload.tradeId());
+        menu.vftSetSelectedTradeId(payload.tradeId());
+        resync(player, menu);
+    }
+
+    // ------------------------------------------------------------------
+    // Execution
+    // ------------------------------------------------------------------
+
+    public static void handleTakeResult(ServerPlayer player, TakeResultPayload payload) {
+        if (!(player.containerMenu instanceof CustomMerchantMenu menu)) {
+            return;
+        }
+        if (!isActiveMenu(player, menu, payload.entityId())) {
+            return;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.isFull()) {
+            FullTradeManager.absorbStates(villager);
+        }
+        Resolved resolved = resolve(player, menu, payload.tradeId());
+        if (resolved == null) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (!resolved.unlocked) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (resolved.soldOut) {
+            feedback(player, "该交易已售罄");
+            return;
+        }
+        if (menu.vftSelectedTradeId() != payload.tradeId()) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        MerchantOffer offer = resolved.offer;
+        SimpleContainer tc = menu.vftTradeContainer();
+        PaymentHelper.PaymentCheck check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
+        if (check == PaymentHelper.PaymentCheck.INSUFFICIENT) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        if (check == PaymentHelper.PaymentCheck.MISMATCH) {
+            feedback(player, "支付槽物品与当前交易不符");
+            return;
+        }
+        ItemStack result = offer.getResult();
+        boolean toInventory = payload.delivery() == TakeResultPayload.TO_INVENTORY;
+        if (toInventory) {
+            if (!PaymentHelper.canAddToInventory(player, result)) {
+                feedback(player, "背包已满");
+                return;
+            }
+        } else {
+            ItemStack carried = menu.getCarried();
+            if (!carried.isEmpty()) {
+                if (!ItemStack.isSameItemSameComponents(carried, result) || carried.getCount() + result.getCount() > carried.getMaxStackSize()) {
+                    feedback(player, "背包已满");
+                    return;
+                }
+            }
+        }
+        if (!PaymentHelper.consumePayment(offer, tc)) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        offer.increaseUses();
+        boolean nowSoldOut = offer.isOutOfStock();
+        ItemStack output = result.copy();
+        boolean leveled = awardTrade(player, villager, offer, output);
+        if (toInventory) {
+            PaymentHelper.addToInventory(player, output);
+        } else {
+            ItemStack carried = menu.getCarried();
+            if (carried.isEmpty()) {
+                menu.setCarried(output);
+            } else {
+                carried.grow(output.getCount());
+            }
+        }
+        if (nowSoldOut || leveled) {
+            resync(player, menu);
+        } else {
+            refreshPreview(player, menu);
+            menu.broadcastChanges();
+        }
+    }
+
+    public static void handleExecuteBatch(ServerPlayer player, ExecuteBatchPayload payload) {
+        if (!(player.containerMenu instanceof CustomMerchantMenu menu)) {
+            return;
+        }
+        if (!isActiveMenu(player, menu, payload.entityId())) {
+            return;
+        }
+        AbstractVillager villager = menu.vftMerchant();
+        if (villager == null) {
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        if (data.isFull()) {
+            FullTradeManager.absorbStates(villager);
+        }
+        Resolved resolved = resolve(player, menu, payload.tradeId());
+        if (resolved == null) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (!resolved.unlocked) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        if (menu.vftSelectedTradeId() != payload.tradeId()) {
+            feedback(player, "请先解锁该交易");
+            return;
+        }
+        MerchantOffer offer = resolved.offer;
+        ItemStack result = offer.getResult();
+        if (result.getMaxStackSize() <= 1) {
+            feedback(player, "该交易产出无法堆叠，无法批量交易");
+            return;
+        }
+        int executed = 0;
+        String stopReason;
+        boolean previousBatch = data.batchInProgress;
+        data.batchInProgress = true;
+        try {
+            while (true) {
+                if (offer.isOutOfStock()) {
+                    stopReason = "该交易已售罄";
+                    break;
+                }
+                SimpleContainer tc = menu.vftTradeContainer();
+                PaymentHelper.PaymentCheck check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
+                if (check == PaymentHelper.PaymentCheck.MISMATCH) {
+                    stopReason = "支付槽物品与当前交易不符";
+                    break;
+                }
+                if (check == PaymentHelper.PaymentCheck.INSUFFICIENT) {
+                    if (!PaymentHelper.canAffordOneSet(player, offer, tc)) {
+                        stopReason = "支付物不足";
+                        break;
+                    }
+                    if (!PaymentHelper.refillForBatch(player, tc, offer)) {
+                        stopReason = "支付物不足";
+                        break;
+                    }
+                    check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
+                    if (check != PaymentHelper.PaymentCheck.VALID) {
+                        stopReason = check == PaymentHelper.PaymentCheck.INSUFFICIENT ? "支付物不足" : "支付槽物品与当前交易不符";
+                        break;
+                    }
+                }
+                if (!PaymentHelper.canAddToInventory(player, result)) {
+                    stopReason = "背包已满";
+                    break;
+                }
+                if (!PaymentHelper.consumePayment(offer, tc)) {
+                    stopReason = "支付物不足";
+                    break;
+                }
+                offer.increaseUses();
+                ItemStack output = result.copy();
+                PaymentHelper.addToInventory(player, output);
+                awardTrade(player, villager, offer, output);
+                executed++;
+            }
+        } finally {
+            data.batchInProgress = previousBatch;
+        }
+        resync(player, menu);
+        String message = executed > 0
+                ? "已交易 " + executed + " 次：" + stopReason
+                : "交易未执行：" + stopReason;
+        feedback(player, message);
+    }
+
+    private static boolean awardTrade(ServerPlayer player, AbstractVillager villager, MerchantOffer offer, ItemStack result) {
+        player.awardStat(Stats.TRADED_WITH_VILLAGER);
+        CriteriaTriggers.TRADE.trigger(player, villager, result);
+        playTradeSound(villager);
+        if (villager instanceof Villager villagerEntity) {
+            villagerEntity.setVillagerXp(villagerEntity.getVillagerXp() + offer.getXp());
+            int level = villagerEntity.getVillagerData().level();
+            if (VillagerData.canLevelUp(level) && villagerEntity.getVillagerXp() >= VillagerData.getMaxXpPerLevel(level)) {
+                VillagerVftData data = FullTradeManager.data(villagerEntity);
+                boolean previousBatch = data.batchInProgress;
+                data.batchInProgress = true;
+                try {
+                    villagerEntity.setVillagerData(villagerEntity.getVillagerData().withLevel(level + 1));
+                    if (villagerEntity.level() instanceof ServerLevel serverLevel) {
+                        villagerEntity.updateTrades(serverLevel);
+                    }
+                    villagerEntity.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 0));
+                } finally {
+                    data.batchInProgress = previousBatch;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void playTradeSound(AbstractVillager villager) {
+        if (villager.level() instanceof ServerLevel) {
+            villager.level().playLocalSound(
+                    villager.getX(), villager.getY(), villager.getZ(),
+                    villager.getNotifyTradeSound(), SoundSource.NEUTRAL, 1.0F, 1.0F, false
+            );
+        }
+    }
+}

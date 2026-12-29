@@ -1,0 +1,10 @@
+# Gradle
+.gradle/
+build/
+run/
+
+# IDE / tooling
+.ccgui/
+*.iml
+.idea/
+.vscode/
