@@ -149,16 +149,16 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         sync.tick();
         boolean dialog = sync.dialogOpen();
         TradeEntry selected = sync.selectedEntry();
-        boolean selectedUnlocked = !dialog
+        boolean purchasable = !dialog
                 && sync.state() == ClientTradeSync.State.READY
                 && selected != null
-                && selected.unlocked();
+                && selected.unlocked()
+                && !selected.soldOut();
         if (this.confirmButton != null) {
-            this.confirmButton.active = selectedUnlocked && !selected.soldOut();
+            this.confirmButton.active = purchasable;
         }
         if (this.batchButton != null) {
-            // Kept clickable when sold out so the server can answer with "该交易已售罄".
-            this.batchButton.active = selectedUnlocked;
+            this.batchButton.active = purchasable;
         }
         if (this.searchBox != null) {
             boolean editable = !dialog;
@@ -269,12 +269,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     }
 
     private void onContinuousPurchasePressed() {
-        ClientTradeSync sync = ClientTradeSync.INSTANCE;
-        if (sync.dialogOpen() || sync.state() != ClientTradeSync.State.READY) {
-            return;
-        }
-        TradeEntry selected = sync.selectedEntry();
-        if (selected == null || !selected.unlocked()) {
+        TradeEntry selected = this.purchasableSelection();
+        if (selected == null) {
             return;
         }
         ClientPlayNetworking.send(new ExecuteBatchPayload(this.entityId, selected.tradeId()));
