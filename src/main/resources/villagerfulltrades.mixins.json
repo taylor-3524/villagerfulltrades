@@ -6,6 +6,7 @@
   "mixins": [
     "AbstractVillagerMixin",
     "EntityMixin",
+    "EntityTypeMixin",
     "MerchantMixin",
     "MerchantOfferMixin",
     "ServerPlayerMixin",

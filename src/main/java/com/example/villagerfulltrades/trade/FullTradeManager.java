@@ -361,7 +361,9 @@ public final class FullTradeManager {
         VillagerVftData data = data(entity);
         int mode = input.getIntOr("VFTMode", 0);
         data.mode = (mode == VillagerVftData.MODE_FULL || mode == VillagerVftData.MODE_LEGACY) ? mode : VillagerVftData.MODE_UNMARKED;
-        data.loadedFromDisk = true;
+        // Only NBT loads that come from real disk/chunk loading count as "old save" entities.
+        // Runtime NBT loads (/summon, structure templates) are freshly generated entities.
+        data.loadedFromDisk = VftLoadContext.isLoadingFromDisk();
         data.initialized = false;
         data.batchInProgress = false;
         data.fullTrades = null;
