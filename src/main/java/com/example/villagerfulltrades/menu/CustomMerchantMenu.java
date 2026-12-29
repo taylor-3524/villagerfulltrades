@@ -3,6 +3,7 @@ package com.example.villagerfulltrades.menu;
 import com.example.villagerfulltrades.VftLayout;
 import com.example.villagerfulltrades.VillagerFullTrades;
 import com.example.villagerfulltrades.net.VftRegistry;
+import com.example.villagerfulltrades.server.VftTradeService;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
@@ -28,14 +29,21 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
     public static final int INV_MAIN_END = 30;
     public static final int INV_END = 39;
 
-    private final SimpleContainer tradeContainer = new SimpleContainer(3);
+    private final SimpleContainer tradeContainer = new SimpleContainer(3) {
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            if (!CustomMerchantMenu.this.previewSyncing) {
+                CustomMerchantMenu.this.onTradeContainerChanged();
+            }
+        }
+    };
     private final @Nullable AbstractVillager merchant;
     private final int entityId;
     private final @Nullable Player owner;
     private int selectedTradeId = -1;
     private int syncId;
-    /** True after a "确认购买" purchase: the result preview stays empty until the player selects a trade again. */
-    private boolean previewCleared;
+    private boolean previewSyncing;
 
     /** Server-side constructor. */
     public CustomMerchantMenu(int containerId, Inventory inventory, AbstractVillager merchant) {
@@ -86,12 +94,22 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
         this.selectedTradeId = selectedTradeId;
     }
 
-    public boolean vftPreviewCleared() {
-        return this.previewCleared;
+    public boolean vftPreviewSyncing() {
+        return this.previewSyncing;
     }
 
-    public void vftSetPreviewCleared(boolean previewCleared) {
-        this.previewCleared = previewCleared;
+    public void vftSetPreviewSyncing(boolean previewSyncing) {
+        this.previewSyncing = previewSyncing;
+    }
+
+    private void onTradeContainerChanged() {
+        if (this.merchant == null || !(this.owner instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (serverPlayer.containerMenu != this) {
+            return;
+        }
+        VftTradeService.refreshPreviewFromSlots(serverPlayer, this);
     }
 
     public int vftNextSyncId() {

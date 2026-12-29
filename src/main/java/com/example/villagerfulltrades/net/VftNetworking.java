@@ -17,7 +17,7 @@ import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
  * Payload registration, mandatory configuration-phase handshake and server play handlers.
  */
 public final class VftNetworking {
-    public static final int PROTOCOL_VERSION = 3;
+    public static final int PROTOCOL_VERSION = 4;
     public static final String REJECT_MISSING = "本服务器要求安装 Villager Full Trades 模组";
     public static final String REJECT_VERSION = "本服务器要求安装 Villager Full Trades 模组（版本不一致）";
     private static final ConfigurationTask.Type HANDSHAKE_TASK =

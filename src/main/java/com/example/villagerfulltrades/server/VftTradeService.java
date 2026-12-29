@@ -77,7 +77,6 @@ public final class VftTradeService {
         OptionalInt id = player.openMenu(new VftMenuProvider(villager));
         if (id.isPresent() && player.containerMenu instanceof CustomMerchantMenu menu) {
             menu.vftSetSelectedTradeId(-1);
-            menu.vftSetPreviewCleared(false);
             resync(player, menu);
         }
     }
@@ -251,6 +250,14 @@ public final class VftTradeService {
         return null;
     }
 
+    /** Called from the menu whenever payment slots change so the result preview follows the staged payment. */
+    public static void refreshPreviewFromSlots(ServerPlayer player, CustomMerchantMenu menu) {
+        if (player.containerMenu != menu) {
+            return;
+        }
+        refreshPreview(player, menu);
+    }
+
     private static void refreshPreview(ServerPlayer player, CustomMerchantMenu menu) {
         AbstractVillager villager = menu.vftMerchant();
         if (villager == null) {
@@ -262,11 +269,25 @@ public final class VftTradeService {
             Resolved resolved = resolve(player, menu, selected);
             if (resolved == null) {
                 menu.vftSetSelectedTradeId(-1);
-            } else if (resolved.unlocked && !resolved.soldOut && !menu.vftPreviewCleared()) {
-                preview = resolved.offer.getResult().copy();
+            } else if (resolved.unlocked && !resolved.soldOut) {
+                SimpleContainer tc = menu.vftTradeContainer();
+                int sets = PaymentHelper.confirmableSets(resolved.offer, tc.getItem(0), tc.getItem(1));
+                if (sets > 0) {
+                    ItemStack result = resolved.offer.getResult();
+                    preview = result.copyWithCount(sets * result.getCount());
+                }
             }
         }
-        menu.vftTradeContainer().setItem(CustomMerchantMenu.PREVIEW_SLOT, preview);
+        ItemStack current = menu.vftTradeContainer().getItem(CustomMerchantMenu.PREVIEW_SLOT);
+        if (current.getCount() == preview.getCount() && ItemStack.isSameItemSameComponents(current, preview)) {
+            return;
+        }
+        menu.vftSetPreviewSyncing(true);
+        try {
+            menu.vftTradeContainer().setItem(CustomMerchantMenu.PREVIEW_SLOT, preview);
+        } finally {
+            menu.vftSetPreviewSyncing(false);
+        }
     }
 
     private static boolean isActiveMenu(ServerPlayer player, CustomMerchantMenu menu, int entityId) {
@@ -323,18 +344,46 @@ public final class VftTradeService {
             return;
         }
         MerchantOffer offer = resolved.offer;
-        if (!PaymentHelper.canAffordOneSet(player, offer, menu.vftTradeContainer())) {
+        SimpleContainer tc = menu.vftTradeContainer();
+        boolean shift = payload.mode() == SelectTradePayload.SHIFT_MAX_FILL;
+        ItemStack s0 = tc.getItem(0);
+        ItemStack s1 = tc.getItem(1);
+        int stagedSets = PaymentHelper.setsInSlots(offer, s0, s1);
+        if (!shift && menu.vftSelectedTradeId() == payload.tradeId() && stagedSets > 0) {
+            // Repeated click on the same trade: stage one more payment set from the player inventory.
+            if (stagedSets >= PaymentHelper.maxSetsByOutput(offer)) {
+                feedback(player, offer.getResult().getMaxStackSize() <= 1
+                        ? "该交易产出无法堆叠，无法批量交易"
+                        : "确认购买数量已达上限");
+                return;
+            }
+            if (stagedSets >= PaymentHelper.remainingSets(offer)) {
+                feedback(player, "该交易剩余次数不足");
+                return;
+            }
+            if (!PaymentHelper.canAddSetToSlots(offer, s0, s1)) {
+                feedback(player, "确认购买数量已达上限");
+                return;
+            }
+            if (!PaymentHelper.addOneSet(player, tc, offer)) {
+                feedback(player, "支付物不足");
+                return;
+            }
+            refreshPreview(player, menu);
+            menu.broadcastChanges();
+            return;
+        }
+        if (!PaymentHelper.canAffordOneSet(player, offer, tc)) {
             feedback(player, "支付物不足");
             return;
         }
-        SimpleContainer tc = menu.vftTradeContainer();
         if (!PaymentHelper.returnSlotsToInventory(player, tc)) {
             feedback(player, "背包已满，无法切换交易");
             return;
         }
         boolean ok;
-        if (payload.mode() == SelectTradePayload.SHIFT_MAX_FILL) {
-            ok = PaymentHelper.fillShiftMax(player, tc, offer);
+        if (shift) {
+            ok = PaymentHelper.fillShiftMax(player, tc, offer, PaymentHelper.maxStagedSets(offer));
         } else {
             ok = PaymentHelper.fillSingle(player, tc, offer);
         }
@@ -343,7 +392,6 @@ public final class VftTradeService {
             return;
         }
         menu.vftSetSelectedTradeId(payload.tradeId());
-        menu.vftSetPreviewCleared(false);
         ServerPlayNetworking.send(player, new TradeSelectionPayload(menu.vftEntityId(), payload.tradeId()));
         refreshPreview(player, menu);
         menu.broadcastChanges();
@@ -379,14 +427,12 @@ public final class VftTradeService {
         int cost = template.unlockCostLevels;
         if (cost <= 0) {
             menu.vftSetSelectedTradeId(payload.tradeId());
-            menu.vftSetPreviewCleared(false);
             resync(player, menu);
             return;
         }
         if (FullTradeManager.isUnlocked(villager, template, player.getUUID())) {
             // Idempotent repeat: never deduct again; just make sure it is selected and resync.
             menu.vftSetSelectedTradeId(payload.tradeId());
-            menu.vftSetPreviewCleared(false);
             resync(player, menu);
             return;
         }
@@ -404,7 +450,6 @@ public final class VftTradeService {
         player.giveExperienceLevels(-cost);
         FullTradeManager.addUnlock(villager, player.getUUID(), payload.tradeId());
         menu.vftSetSelectedTradeId(payload.tradeId());
-        menu.vftSetPreviewCleared(false);
         resync(player, menu);
     }
 
@@ -455,9 +500,12 @@ public final class VftTradeService {
             feedback(player, "支付槽物品与当前交易不符");
             return;
         }
+        if (payload.delivery() == TakeResultPayload.CONFIRM_PURCHASE) {
+            handleConfirmPurchase(player, menu, villager, offer, tc);
+            return;
+        }
         ItemStack result = offer.getResult();
-        int delivery = payload.delivery();
-        boolean toInventory = delivery == TakeResultPayload.TO_INVENTORY || delivery == TakeResultPayload.CONFIRM_PURCHASE;
+        boolean toInventory = payload.delivery() == TakeResultPayload.TO_INVENTORY;
         if (toInventory) {
             if (!PaymentHelper.canAddToInventory(player, result)) {
                 feedback(player, "背包已满");
@@ -475,10 +523,6 @@ public final class VftTradeService {
         if (!PaymentHelper.consumePayment(offer, tc)) {
             feedback(player, "支付物不足");
             return;
-        }
-        if (delivery == TakeResultPayload.CONFIRM_PURCHASE) {
-            // Clear the result preview; must be set before awardTrade, which may trigger a level-up resync.
-            menu.vftSetPreviewCleared(true);
         }
         offer.increaseUses();
         boolean nowSoldOut = offer.isOutOfStock();
@@ -501,6 +545,52 @@ public final class VftTradeService {
             refreshPreview(player, menu);
             menu.broadcastChanges();
         }
+    }
+
+    /**
+     * "确认购买": executes all payment sets staged in the payment slots at once, then resets the trade area
+     * (clears selection, returns leftover payment and clears the result preview).
+     */
+    private static void handleConfirmPurchase(
+            ServerPlayer player,
+            CustomMerchantMenu menu,
+            AbstractVillager villager,
+            MerchantOffer offer,
+            SimpleContainer tc
+    ) {
+        int sets = PaymentHelper.confirmableSets(offer, tc.getItem(0), tc.getItem(1));
+        if (sets <= 0) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        ItemStack result = offer.getResult();
+        ItemStack combined = result.copyWithCount(sets * result.getCount());
+        if (!PaymentHelper.canAddToInventory(player, combined)) {
+            feedback(player, "背包已满");
+            return;
+        }
+        VillagerVftData data = FullTradeManager.data(villager);
+        boolean previousBatch = data.batchInProgress;
+        data.batchInProgress = true;
+        try {
+            for (int i = 0; i < sets; i++) {
+                if (!PaymentHelper.consumePayment(offer, tc)) {
+                    break;
+                }
+                offer.increaseUses();
+                ItemStack output = result.copy();
+                PaymentHelper.addToInventory(player, output);
+                awardTrade(player, villager, offer, output);
+            }
+        } finally {
+            data.batchInProgress = previousBatch;
+        }
+        // Reset the trade area instead of preparing the next trade of the same item.
+        menu.vftSetSelectedTradeId(-1);
+        PaymentHelper.clearSlotsToInventory(player, tc);
+        resync(player, menu);
+        // Clear any stale prompt (such as "支付物不足") so the reset area shows no error hint.
+        feedback(player, "");
     }
 
     public static void handleExecuteBatch(ServerPlayer player, ExecuteBatchPayload payload) {
@@ -585,7 +675,6 @@ public final class VftTradeService {
         } finally {
             data.batchInProgress = previousBatch;
         }
-        menu.vftSetPreviewCleared(false);
         resync(player, menu);
         String message = executed > 0
                 ? "已交易 " + executed + " 次：" + stopReason
