@@ -77,6 +77,7 @@ public final class VftTradeService {
         OptionalInt id = player.openMenu(new VftMenuProvider(villager));
         if (id.isPresent() && player.containerMenu instanceof CustomMerchantMenu menu) {
             menu.vftSetSelectedTradeId(-1);
+            menu.vftSetPreviewCleared(false);
             resync(player, menu);
         }
     }
@@ -261,7 +262,7 @@ public final class VftTradeService {
             Resolved resolved = resolve(player, menu, selected);
             if (resolved == null) {
                 menu.vftSetSelectedTradeId(-1);
-            } else if (resolved.unlocked && !resolved.soldOut) {
+            } else if (resolved.unlocked && !resolved.soldOut && !menu.vftPreviewCleared()) {
                 preview = resolved.offer.getResult().copy();
             }
         }
@@ -342,6 +343,7 @@ public final class VftTradeService {
             return;
         }
         menu.vftSetSelectedTradeId(payload.tradeId());
+        menu.vftSetPreviewCleared(false);
         ServerPlayNetworking.send(player, new TradeSelectionPayload(menu.vftEntityId(), payload.tradeId()));
         refreshPreview(player, menu);
         menu.broadcastChanges();
@@ -377,12 +379,14 @@ public final class VftTradeService {
         int cost = template.unlockCostLevels;
         if (cost <= 0) {
             menu.vftSetSelectedTradeId(payload.tradeId());
+            menu.vftSetPreviewCleared(false);
             resync(player, menu);
             return;
         }
         if (FullTradeManager.isUnlocked(villager, template, player.getUUID())) {
             // Idempotent repeat: never deduct again; just make sure it is selected and resync.
             menu.vftSetSelectedTradeId(payload.tradeId());
+            menu.vftSetPreviewCleared(false);
             resync(player, menu);
             return;
         }
@@ -400,6 +404,7 @@ public final class VftTradeService {
         player.giveExperienceLevels(-cost);
         FullTradeManager.addUnlock(villager, player.getUUID(), payload.tradeId());
         menu.vftSetSelectedTradeId(payload.tradeId());
+        menu.vftSetPreviewCleared(false);
         resync(player, menu);
     }
 
@@ -451,7 +456,8 @@ public final class VftTradeService {
             return;
         }
         ItemStack result = offer.getResult();
-        boolean toInventory = payload.delivery() == TakeResultPayload.TO_INVENTORY;
+        int delivery = payload.delivery();
+        boolean toInventory = delivery == TakeResultPayload.TO_INVENTORY || delivery == TakeResultPayload.CONFIRM_PURCHASE;
         if (toInventory) {
             if (!PaymentHelper.canAddToInventory(player, result)) {
                 feedback(player, "背包已满");
@@ -469,6 +475,10 @@ public final class VftTradeService {
         if (!PaymentHelper.consumePayment(offer, tc)) {
             feedback(player, "支付物不足");
             return;
+        }
+        if (delivery == TakeResultPayload.CONFIRM_PURCHASE) {
+            // Clear the result preview; must be set before awardTrade, which may trigger a level-up resync.
+            menu.vftSetPreviewCleared(true);
         }
         offer.increaseUses();
         boolean nowSoldOut = offer.isOutOfStock();
@@ -575,6 +585,7 @@ public final class VftTradeService {
         } finally {
             data.batchInProgress = previousBatch;
         }
+        menu.vftSetPreviewCleared(false);
         resync(player, menu);
         String message = executed > 0
                 ? "已交易 " + executed + " 次：" + stopReason

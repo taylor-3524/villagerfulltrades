@@ -34,6 +34,8 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
     private final @Nullable Player owner;
     private int selectedTradeId = -1;
     private int syncId;
+    /** True after a "确认购买" purchase: the result preview stays empty until the player selects a trade again. */
+    private boolean previewCleared;
 
     /** Server-side constructor. */
     public CustomMerchantMenu(int containerId, Inventory inventory, AbstractVillager merchant) {
@@ -82,6 +84,14 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
 
     public void vftSetSelectedTradeId(int selectedTradeId) {
         this.selectedTradeId = selectedTradeId;
+    }
+
+    public boolean vftPreviewCleared() {
+        return this.previewCleared;
+    }
+
+    public void vftSetPreviewCleared(boolean previewCleared) {
+        this.previewCleared = previewCleared;
     }
 
     public int vftNextSyncId() {

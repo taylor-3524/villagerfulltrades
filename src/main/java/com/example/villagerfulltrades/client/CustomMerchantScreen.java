@@ -263,7 +263,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         if (selected == null) {
             return;
         }
-        ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.TO_INVENTORY));
+        ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.CONFIRM_PURCHASE));
     }
 
     private void onBatchPurchasePressed() {
@@ -528,15 +528,6 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             graphics.item(output, cx, cy, cx * 31 + cy);
             graphics.itemDecorations(this.font, output, cx, cy);
         }
-        graphics.fill(cx, cy + 9, cx + 16, cy + 16, 0x77000000);
-        ItemStack costA = entry.costA();
-        if (!costA.isEmpty()) {
-            this.drawMiniSlotItem(graphics, costA, cx, cy + 8);
-        }
-        ItemStack costB = entry.costB();
-        if (!costB.isEmpty()) {
-            this.drawMiniSlotItem(graphics, costB, cx + 8, cy + 8);
-        }
         if (entry.soldOut()) {
             graphics.fill(cx, cy, cx + 16, cy + 16, 0x99606060);
         }
@@ -557,15 +548,6 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         graphics.pose().translate(x, y);
         graphics.pose().scale(0.5F, 0.5F);
         graphics.item(stack, 0, 0);
-        graphics.pose().popMatrix();
-    }
-
-    private void drawMiniSlotItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x, y);
-        graphics.pose().scale(0.5F, 0.5F);
-        graphics.item(stack, 0, 0);
-        graphics.itemDecorations(this.font, stack, 0, 0);
         graphics.pose().popMatrix();
     }
 
@@ -615,7 +597,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private void renderRightPanel(GuiGraphicsExtractor graphics) {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
-        graphics.centeredText(this.font, "代价", (VftLayout.PAY1_X + VftLayout.PAY2_X + 16) / 2, VftLayout.SLOT_TITLE_Y, TEXT_DARK);
+        graphics.centeredText(this.font, "支付", (VftLayout.PAY1_X + VftLayout.PAY2_X + 16) / 2, VftLayout.SLOT_TITLE_Y, TEXT_DARK);
         graphics.centeredText(this.font, "获得", VftLayout.RESULT_X + 8, VftLayout.SLOT_TITLE_Y, TEXT_DARK);
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_SPRITE, VftLayout.ARROW_X, VftLayout.ARROW_Y, 10, 9);
         if (sync.progressKnown()) {
