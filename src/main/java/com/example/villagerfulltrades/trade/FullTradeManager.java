@@ -51,6 +51,41 @@ public final class FullTradeManager {
         return 1;
     }
 
+    /**
+     * Eagerly promotes a freshly spawned (not disk-loaded) entity to FULL as soon as it can own a trade pool.
+     * Without this, a fresh professed villager / wandering trader saved before its first trade-screen open
+     * would have no VFTMode marker and be misclassified as LEGACY after reload.
+     */
+    public static void initializeFresh(AbstractVillager entity) {
+        if (entity.level() instanceof ServerLevel level) {
+            initializeFresh(entity, level);
+        }
+    }
+
+    /** Fabric entity-load hook: initialize fresh entities FULL immediately when they enter the level. */
+    public static void onEntityLoad(AbstractVillager entity, ServerLevel level) {
+        initializeFresh(entity, level);
+    }
+
+    private static void initializeFresh(AbstractVillager entity, ServerLevel level) {
+        VillagerVftData data = data(entity);
+        if (data.mode != VillagerVftData.MODE_UNMARKED || data.loadedFromDisk) {
+            return;
+        }
+        if (entity instanceof Villager villager) {
+            boolean unemployed = villager.getVillagerData().profession().unwrapKey()
+                    .map(key -> key.equals(VillagerProfession.NONE) || key.equals(VillagerProfession.NITWIT))
+                    .orElse(false);
+            if (unemployed) {
+                return;
+            }
+        } else if (!(entity instanceof WanderingTrader)) {
+            return;
+        }
+        data.mode = VillagerVftData.MODE_FULL;
+        buildFull(entity, level);
+    }
+
     // ------------------------------------------------------------------
     // Mode determination / updateTrades entry
     // ------------------------------------------------------------------
@@ -340,6 +375,8 @@ public final class FullTradeManager {
     public static void onProfessionChanged(Villager villager) {
         VillagerVftData data = data(villager);
         if (!data.isFull()) {
+            // A fresh villager just acquired a profession: become FULL immediately and persist the marker.
+            initializeFresh(villager);
             return;
         }
         data.resetFullState();
