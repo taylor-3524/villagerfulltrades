@@ -7,9 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 public record TakeResultPayload(int entityId, int tradeId, int delivery) implements CustomPacketPayload {
-    public static final int TO_CURSOR = 0;
-    public static final int TO_INVENTORY = 1;
-    /** "确认购买" button: deliver to inventory and clear the result preview afterwards. */
+    /** "确认购买" button or direct take from the result slot. */
     public static final int CONFIRM_PURCHASE = 2;
 
     public static final Type<TakeResultPayload> TYPE =

@@ -111,8 +111,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
                 this.topPos + VftLayout.TRADE_BTN_Y,
                 VftLayout.BATCH_BTN_W,
                 VftLayout.TRADE_BTN_H,
-                Component.literal("批量购买"),
-                this::onBatchPurchasePressed
+                Component.literal("持续购买"),
+                this::onContinuousPurchasePressed
         );
         this.batchButton = batch;
         this.addRenderableWidget(batch);
@@ -211,8 +211,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         if (sync.state() == ClientTradeSync.State.READY && this.isOverSlot(previewSlot, mx, my)) {
             TradeEntry selected = sync.selectedEntry();
             if (selected != null && selected.unlocked() && !selected.soldOut()) {
-                int delivery = event.hasShiftDown() ? TakeResultPayload.TO_INVENTORY : TakeResultPayload.TO_CURSOR;
-                ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), delivery));
+                // Taking directly from the result slot behaves the same as clicking the "确认购买" button.
+                ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.CONFIRM_PURCHASE));
             }
             return true;
         }
@@ -267,7 +267,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.CONFIRM_PURCHASE));
     }
 
-    private void onBatchPurchasePressed() {
+    private void onContinuousPurchasePressed() {
         TradeEntry selected = this.purchasableSelection();
         if (selected == null) {
             return;

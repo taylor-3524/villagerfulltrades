@@ -353,7 +353,7 @@ public final class VftTradeService {
             // Repeated click on the same trade: stage one more payment set from the player inventory.
             if (stagedSets >= PaymentHelper.maxSetsByOutput(offer)) {
                 feedback(player, offer.getResult().getMaxStackSize() <= 1
-                        ? "该交易产出无法堆叠，无法批量交易"
+                        ? "该交易产出无法堆叠，一次只能购买 1 份"
                         : "确认购买数量已达上限");
                 return;
             }
@@ -500,56 +500,13 @@ public final class VftTradeService {
             feedback(player, "支付槽物品与当前交易不符");
             return;
         }
-        if (payload.delivery() == TakeResultPayload.CONFIRM_PURCHASE) {
-            handleConfirmPurchase(player, menu, villager, offer, tc);
-            return;
-        }
-        ItemStack result = offer.getResult();
-        boolean toInventory = payload.delivery() == TakeResultPayload.TO_INVENTORY;
-        if (toInventory) {
-            if (!PaymentHelper.canAddToInventory(player, result)) {
-                feedback(player, "背包已满");
-                return;
-            }
-        } else {
-            ItemStack carried = menu.getCarried();
-            if (!carried.isEmpty()) {
-                if (!ItemStack.isSameItemSameComponents(carried, result) || carried.getCount() + result.getCount() > carried.getMaxStackSize()) {
-                    feedback(player, "背包已满");
-                    return;
-                }
-            }
-        }
-        if (!PaymentHelper.consumePayment(offer, tc)) {
-            feedback(player, "支付物不足");
-            return;
-        }
-        offer.increaseUses();
-        boolean nowSoldOut = offer.isOutOfStock();
-        ItemStack output = result.copy();
-        boolean leveled = awardTrade(player, villager, offer, output);
-        if (toInventory) {
-            PaymentHelper.addToInventory(player, output);
-        } else {
-            ItemStack carried = menu.getCarried();
-            if (carried.isEmpty()) {
-                menu.setCarried(output);
-            } else {
-                carried.grow(output.getCount());
-            }
-        }
-        if (nowSoldOut || leveled) {
-            resync(player, menu);
-        } else {
-            sendProgress(player, villager);
-            refreshPreview(player, menu);
-            menu.broadcastChanges();
-        }
+        // Both the "确认购买" button and taking directly from the result slot use the same behavior.
+        handleConfirmPurchase(player, menu, villager, offer, tc);
     }
 
     /**
-     * "确认购买": executes all payment sets staged in the payment slots at once, then resets the trade area
-     * (clears selection, returns leftover payment and clears the result preview).
+     * "确认购买" (and taking from the result slot): executes all payment sets staged in the payment slots at once,
+     * then resets the trade area (clears selection, returns leftover payment and clears the result preview).
      */
     private static void handleConfirmPurchase(
             ServerPlayer player,
@@ -569,22 +526,7 @@ public final class VftTradeService {
             feedback(player, "背包已满");
             return;
         }
-        VillagerVftData data = FullTradeManager.data(villager);
-        boolean previousBatch = data.batchInProgress;
-        data.batchInProgress = true;
-        try {
-            for (int i = 0; i < sets; i++) {
-                if (!PaymentHelper.consumePayment(offer, tc)) {
-                    break;
-                }
-                offer.increaseUses();
-                ItemStack output = result.copy();
-                PaymentHelper.addToInventory(player, output);
-                awardTrade(player, villager, offer, output);
-            }
-        } finally {
-            data.batchInProgress = previousBatch;
-        }
+        executePurchaseSets(player, villager, offer, tc, sets);
         // Reset the trade area instead of preparing the next trade of the same item.
         menu.vftSetSelectedTradeId(-1);
         PaymentHelper.clearSlotsToInventory(player, tc);
@@ -593,6 +535,10 @@ public final class VftTradeService {
         feedback(player, "");
     }
 
+    /**
+     * "持续购买": executes the currently staged payment sets into the backpack, then refills the payment slots
+     * from the player inventory for the next purchase and keeps the trade selected.
+     */
     public static void handleExecuteBatch(ServerPlayer player, ExecuteBatchPayload payload) {
         if (!(player.containerMenu instanceof CustomMerchantMenu menu)) {
             return;
@@ -617,69 +563,68 @@ public final class VftTradeService {
             feedback(player, "请先解锁该交易");
             return;
         }
+        if (resolved.soldOut) {
+            feedback(player, "该交易已售罄");
+            return;
+        }
         if (menu.vftSelectedTradeId() != payload.tradeId()) {
             feedback(player, "请先解锁该交易");
             return;
         }
         MerchantOffer offer = resolved.offer;
-        ItemStack result = offer.getResult();
-        if (result.getMaxStackSize() <= 1) {
-            feedback(player, "该交易产出无法堆叠，无法批量交易");
+        SimpleContainer tc = menu.vftTradeContainer();
+        PaymentHelper.PaymentCheck check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
+        if (check == PaymentHelper.PaymentCheck.INSUFFICIENT) {
+            feedback(player, "支付物不足");
             return;
         }
-        int executed = 0;
-        String stopReason;
+        if (check == PaymentHelper.PaymentCheck.MISMATCH) {
+            feedback(player, "支付槽物品与当前交易不符");
+            return;
+        }
+        int sets = PaymentHelper.confirmableSets(offer, tc.getItem(0), tc.getItem(1));
+        if (sets <= 0) {
+            feedback(player, "支付物不足");
+            return;
+        }
+        ItemStack result = offer.getResult();
+        ItemStack combined = result.copyWithCount(sets * result.getCount());
+        if (!PaymentHelper.canAddToInventory(player, combined)) {
+            feedback(player, "背包已满");
+            return;
+        }
+        executePurchaseSets(player, villager, offer, tc, sets);
+        // Prepare the same number of sets from the player inventory for the next purchase.
+        int nextSets = Math.min(sets, PaymentHelper.maxStagedSets(offer));
+        PaymentHelper.fillToSets(player, tc, offer, nextSets);
+        resync(player, menu);
+        feedback(player, "");
+    }
+
+    /** Executes payment sets one by one, delivering each result to the player inventory and awarding trade xp. */
+    private static void executePurchaseSets(
+            ServerPlayer player,
+            AbstractVillager villager,
+            MerchantOffer offer,
+            SimpleContainer tc,
+            int sets
+    ) {
+        VillagerVftData data = FullTradeManager.data(villager);
         boolean previousBatch = data.batchInProgress;
         data.batchInProgress = true;
         try {
-            while (true) {
-                if (offer.isOutOfStock()) {
-                    stopReason = "该交易已售罄";
-                    break;
-                }
-                SimpleContainer tc = menu.vftTradeContainer();
-                PaymentHelper.PaymentCheck check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
-                if (check == PaymentHelper.PaymentCheck.MISMATCH) {
-                    stopReason = "支付槽物品与当前交易不符";
-                    break;
-                }
-                if (check == PaymentHelper.PaymentCheck.INSUFFICIENT) {
-                    if (!PaymentHelper.canAffordOneSet(player, offer, tc)) {
-                        stopReason = "支付物不足";
-                        break;
-                    }
-                    if (!PaymentHelper.refillForBatch(player, tc, offer)) {
-                        stopReason = "支付物不足";
-                        break;
-                    }
-                    check = PaymentHelper.classify(offer, tc.getItem(0), tc.getItem(1));
-                    if (check != PaymentHelper.PaymentCheck.VALID) {
-                        stopReason = check == PaymentHelper.PaymentCheck.INSUFFICIENT ? "支付物不足" : "支付槽物品与当前交易不符";
-                        break;
-                    }
-                }
-                if (!PaymentHelper.canAddToInventory(player, result)) {
-                    stopReason = "背包已满";
-                    break;
-                }
+            for (int i = 0; i < sets; i++) {
                 if (!PaymentHelper.consumePayment(offer, tc)) {
-                    stopReason = "支付物不足";
                     break;
                 }
                 offer.increaseUses();
-                ItemStack output = result.copy();
+                ItemStack output = offer.getResult().copy();
                 PaymentHelper.addToInventory(player, output);
                 awardTrade(player, villager, offer, output);
-                executed++;
             }
         } finally {
             data.batchInProgress = previousBatch;
         }
-        resync(player, menu);
-        String message = executed > 0
-                ? "已交易 " + executed + " 次：" + stopReason
-                : "交易未执行：" + stopReason;
-        feedback(player, message);
     }
 
     private static boolean awardTrade(ServerPlayer player, AbstractVillager villager, MerchantOffer offer, ItemStack result) {

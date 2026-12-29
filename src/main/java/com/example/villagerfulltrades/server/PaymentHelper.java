@@ -386,89 +386,56 @@ public final class PaymentHelper {
         }
     }
 
-    /** Batch: tops up existing payment slots to the required amount, respecting their current placement. */
-    public static boolean refillForBatch(Player player, SimpleContainer tc, MerchantOffer offer) {
+    /**
+     * "持续购买" refill: tops up the payment slots from the player inventory toward targetSets complete sets,
+     * keeping the current valid slot layout (or the standard layout when the slots are empty).
+     */
+    public static void fillToSets(Player player, SimpleContainer tc, MerchantOffer offer, int targetSets) {
+        int capped = Math.min(targetSets, maxStagedSets(offer));
+        if (capped <= 0) {
+            return;
+        }
+        int[] layout;
+        if (tc.getItem(0).isEmpty() && tc.getItem(1).isEmpty()) {
+            layout = standardSlotAssignment(offer);
+        } else {
+            layout = currentLayout(offer, tc.getItem(0), tc.getItem(1));
+            if (layout == null) {
+                clearSlotsToInventory(player, tc);
+                layout = standardSlotAssignment(offer);
+            }
+        }
         ItemCost costA = offer.getItemCostA();
         int needA = offer.getCostA().getCount();
+        if (needA > 0) {
+            topUpForSets(player, tc, layout[0], costA, needA, capped);
+        }
         Optional<ItemCost> costBOpt = offer.getItemCostB();
-        if (costBOpt.isEmpty()) {
-            ItemStack s0 = tc.getItem(0);
-            ItemStack s1 = tc.getItem(1);
-            int slot = !s0.isEmpty() ? 0 : (!s1.isEmpty() ? 1 : 0);
-            return topUpSlot(player, tc, slot, costA, needA);
-        }
-        ItemCost costB = costBOpt.get();
-        int needB = costB.count();
-        ItemStack s0 = tc.getItem(0);
-        ItemStack s1 = tc.getItem(1);
-        int slotA;
-        int slotB;
-        if (s0.isEmpty() && s1.isEmpty()) {
-            int[] std = standardSlotAssignment(offer);
-            slotA = std[0];
-            slotB = std[1];
-        } else if (s0.isEmpty()) {
-            if (costB.test(s1) && !costA.test(s1)) {
-                slotB = 1;
-                slotA = 0;
-            } else if (costA.test(s1) && !costB.test(s1)) {
-                slotA = 1;
-                slotB = 0;
-            } else {
-                int[] std = standardSlotAssignment(offer);
-                slotA = std[0];
-                slotB = std[1];
-            }
-        } else if (s1.isEmpty()) {
-            if (costA.test(s0) && !costB.test(s0)) {
-                slotA = 0;
-                slotB = 1;
-            } else if (costB.test(s0) && !costA.test(s0)) {
-                slotB = 0;
-                slotA = 1;
-            } else {
-                int[] std = standardSlotAssignment(offer);
-                slotA = std[0];
-                slotB = std[1];
-            }
-        } else {
-            boolean order1 = costA.test(s0) && costB.test(s1);
-            boolean order2 = costB.test(s0) && costA.test(s1);
-            if (order1 && !order2) {
-                slotA = 0;
-                slotB = 1;
-            } else if (order2 && !order1) {
-                slotB = 0;
-                slotA = 1;
-            } else {
-                int[] std = standardSlotAssignment(offer);
-                slotA = std[0];
-                slotB = std[1];
+        if (costBOpt.isPresent() && layout[1] >= 0) {
+            ItemCost costB = costBOpt.get();
+            int needB = costB.count();
+            if (needB > 0) {
+                topUpForSets(player, tc, layout[1], costB, needB, capped);
             }
         }
-        boolean okA = topUpSlot(player, tc, slotA, costA, needA);
-        boolean okB = topUpSlot(player, tc, slotB, costB, needB);
-        return okA && okB;
     }
 
-    private static boolean topUpSlot(Player player, SimpleContainer tc, int slotIndex, ItemCost cost, int need) {
+    private static void topUpForSets(Player player, SimpleContainer tc, int slotIndex, ItemCost cost, int need, int targetSets) {
         ItemStack current = tc.getItem(slotIndex);
-        int target = Math.min(need, slotCap(cost));
-        if (current.getCount() >= target) {
-            return true;
+        int want = Math.min(slotCap(cost), targetSets * need);
+        if (current.getCount() >= want) {
+            return;
         }
-        int missing = target - current.getCount();
+        int missing = want - current.getCount();
         ItemStack taken = takeFromInventory(player, cost, current, missing);
         if (taken.isEmpty()) {
-            return current.getCount() >= target;
+            return;
         }
-        if (current.isEmpty()) {
-            current = taken;
-        } else {
-            current.grow(taken.getCount());
+        ItemStack merged = current.isEmpty() ? taken.copy() : current.copy();
+        if (!current.isEmpty()) {
+            merged.grow(taken.getCount());
         }
-        tc.setItem(slotIndex, current);
-        return current.getCount() >= target;
+        tc.setItem(slotIndex, merged);
     }
 
     /**
