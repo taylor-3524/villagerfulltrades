@@ -36,7 +36,7 @@
 
 ### 安装步骤
 
-1. 从本仓库 **Releases** 下载主 JAR（文件名形如 `villagerfulltrades-1.2.0.jar`，不要选择 `-sources` 或 `-dev`）。
+1. 从本仓库 **Releases** 下载主 JAR（文件名形如 `villagerfulltrades-1.2.1.jar`，不要选择 `-sources` 或 `-dev`）。
 2. 将主 JAR 放入客户端的 `mods` 文件夹。
 3. 如果是多人服务器，将**同一个主 JAR** 也放入服务端的 `mods` 文件夹；所有玩家都需要安装。
 4. 启动游戏。未安装模组或版本不一致的客户端会在进入世界前被拒绝，并看到中文提示。

@@ -35,7 +35,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import org.jspecify.annotations.Nullable;
 
@@ -48,7 +47,6 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final Identifier SLOT_HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front");
     private static final Identifier ARROW_SPRITE = Identifier.withDefaultNamespace("container/villager/trade_arrow");
     private static final Identifier SCROLLER_SPRITE = Identifier.withDefaultNamespace("widget/scroller");
-    private static final ItemStack LOCK_ICON = new ItemStack(Items.EXPERIENCE_BOTTLE);
 
     private static final int PANEL_BG = 0xFFC6C6C6;
     private static final int PANEL_EDGE_LIGHT = 0xFFFFFFFF;
@@ -56,6 +54,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int TEXT_DARK = 0xFF404040;
     private static final int TEXT_RED = 0xFFAA0000;
     private static final int TEXT_GRAY = 0xFF606060;
+    private static final int LOCK_MASK = 0x99C0C0C0;
+    private static final int LOCK_LINE = 0xFFFF0000;
 
     private static final int DIALOG_W = 220;
     private static final int DIALOG_H = 90;
@@ -532,31 +532,14 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             graphics.fill(cx, cy, cx + 16, cy + 16, 0x99606060);
         }
         if (!entry.unlocked()) {
-            this.drawMiniItem(graphics, LOCK_ICON, cx, cy);
-            String costText = entry.unlockCostLevels() + "级";
-            int textWidth = this.font.width(costText) / 2 + 2;
-            graphics.fill(cx + 16 - textWidth, cy, cx + 16, cy + 7, 0xBB000000);
-            this.drawScaledText(graphics, costText, cx + 16 - textWidth + 1, cy + 1, 0.5F, 0xFFFF5555);
+            graphics.fill(cx, cy, cx + 16, cy + 16, LOCK_MASK);
+            for (int i = 0; i < 16; i++) {
+                graphics.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, LOCK_LINE);
+            }
         }
         if (selected) {
             graphics.outline(cx - 1, cy - 1, 18, 18, 0xFFFFFFFF);
         }
-    }
-
-    private void drawMiniItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x, y);
-        graphics.pose().scale(0.5F, 0.5F);
-        graphics.item(stack, 0, 0);
-        graphics.pose().popMatrix();
-    }
-
-    private void drawScaledText(GuiGraphicsExtractor graphics, String text, float x, float y, float scale, int color) {
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x, y);
-        graphics.pose().scale(scale, scale);
-        graphics.text(this.font, text, 0, 0, color, false);
-        graphics.pose().popMatrix();
     }
 
     private void renderScrollbar(GuiGraphicsExtractor graphics) {
