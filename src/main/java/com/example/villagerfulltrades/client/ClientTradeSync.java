@@ -2,6 +2,7 @@ package com.example.villagerfulltrades.client;
 
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
+import com.example.villagerfulltrades.net.SyncVillagerProgressPayload;
 import com.example.villagerfulltrades.net.TradeEntry;
 import com.example.villagerfulltrades.net.TradeSelectionPayload;
 import java.util.ArrayList;
@@ -35,6 +36,11 @@ public final class ClientTradeSync {
     private int syncId = -1;
     private boolean legacy;
     private int currentLevel = 1;
+    private boolean progressKnown;
+    private boolean progressWandering;
+    private int progressLevel = 1;
+    private int progressXp;
+    private int progressXpSpan;
     private int totalCount;
     private int totalChunks;
     private int receivedChunks;
@@ -64,6 +70,11 @@ public final class ClientTradeSync {
         this.syncId = -1;
         this.legacy = false;
         this.currentLevel = 1;
+        this.progressKnown = false;
+        this.progressWandering = false;
+        this.progressLevel = 1;
+        this.progressXp = 0;
+        this.progressXpSpan = 0;
         this.totalCount = 0;
         this.totalChunks = 0;
         this.receivedChunks = 0;
@@ -101,6 +112,26 @@ public final class ClientTradeSync {
 
     public int currentLevel() {
         return this.currentLevel;
+    }
+
+    public boolean progressKnown() {
+        return this.progressKnown;
+    }
+
+    public boolean progressWandering() {
+        return this.progressWandering;
+    }
+
+    public int progressLevel() {
+        return this.progressLevel;
+    }
+
+    public int progressXp() {
+        return this.progressXp;
+    }
+
+    public int progressXpSpan() {
+        return this.progressXpSpan;
     }
 
     public List<TradeEntry> entries() {
@@ -351,6 +382,17 @@ public final class ClientTradeSync {
             this.selectedTradeId = -1;
         }
         this.scrollRow = Math.max(0, Math.min(this.scrollRow, maxScrollRow()));
+    }
+
+    public void onProgress(SyncVillagerProgressPayload progress) {
+        if (progress.entityId() != this.entityId || this.entityId == -1) {
+            return;
+        }
+        this.progressKnown = true;
+        this.progressWandering = progress.wandering();
+        this.progressLevel = progress.level();
+        this.progressXp = progress.xp();
+        this.progressXpSpan = progress.xpSpan();
     }
 
     public void onSelection(TradeSelectionPayload selection) {

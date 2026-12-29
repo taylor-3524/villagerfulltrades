@@ -6,6 +6,7 @@ import com.example.villagerfulltrades.net.ExecuteBatchPayload;
 import com.example.villagerfulltrades.net.SelectTradePayload;
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
+import com.example.villagerfulltrades.net.SyncVillagerProgressPayload;
 import com.example.villagerfulltrades.net.TakeResultPayload;
 import com.example.villagerfulltrades.net.TradeEntry;
 import com.example.villagerfulltrades.net.TradeFeedbackPayload;
@@ -139,8 +140,31 @@ public final class VftTradeService {
             ));
         }
         ServerPlayNetworking.send(player, new TradeSelectionPayload(menu.vftEntityId(), menu.vftSelectedTradeId()));
+        sendProgress(player, villager);
         refreshPreview(player, menu);
         menu.broadcastChanges();
+    }
+
+    private static void sendProgress(ServerPlayer player, AbstractVillager villager) {
+        if (villager instanceof Villager villagerEntity) {
+            int level = Math.max(1, villagerEntity.getVillagerData().level());
+            int xp = Math.max(0, villagerEntity.getVillagerXp());
+            int xpInto = 0;
+            int xpSpan = 0;
+            if (VillagerData.canLevelUp(level)) {
+                int min = VillagerData.getMinXpPerLevel(level);
+                int max = VillagerData.getMaxXpPerLevel(level);
+                xpSpan = Math.max(0, max - min);
+                xpInto = Math.max(0, Math.min(xpSpan, xp - min));
+            }
+            ServerPlayNetworking.send(player, new SyncVillagerProgressPayload(
+                    villager.getId(), false, level, xpInto, xpSpan
+            ));
+        } else {
+            ServerPlayNetworking.send(player, new SyncVillagerProgressPayload(
+                    villager.getId(), true, 0, 0, 0
+            ));
+        }
     }
 
     private static @Nullable TradeEntry findEntry(List<TradeEntry> entries, int tradeId) {
@@ -463,6 +487,7 @@ public final class VftTradeService {
         if (nowSoldOut || leveled) {
             resync(player, menu);
         } else {
+            sendProgress(player, villager);
             refreshPreview(player, menu);
             menu.broadcastChanges();
         }

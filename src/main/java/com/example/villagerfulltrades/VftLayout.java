@@ -35,27 +35,31 @@ public final class VftLayout {
     public static final int SCROLL_W = 8;
     public static final int SCROLL_H = LIST_H;
 
+    public static final int SLOT_TITLE_Y = 12;
     public static final int PAY1_X = 206;
     public static final int PAY2_X = 232;
     public static final int RESULT_X = 294;
-    public static final int SLOT_Y = 30;
+    public static final int SLOT_Y = 26;
     public static final int ARROW_X = 270;
-    public static final int ARROW_Y = 34;
+    public static final int ARROW_Y = 30;
 
-    public static final int XP_TEXT_Y = 54;
-    public static final int STATUS_TEXT_Y = 66;
-    public static final int TRADE_BTN_X = 224;
-    public static final int TRADE_BTN_Y = 82;
-    public static final int TRADE_BTN_W = 80;
+    public static final int XP_TEXT_Y = 46;
+    public static final int PROGRESS_TEXT_Y = 55;
+    public static final int PROMPT_X = 194;
+    public static final int PROMPT_Y = 64;
+    public static final int PROMPT_W = 140;
+    public static final int PROMPT_H = 25;
+
+    public static final int TRADE_BTN_X = 196;
+    public static final int TRADE_BTN_Y = 90;
+    public static final int TRADE_BTN_W = 66;
     public static final int TRADE_BTN_H = 18;
+    public static final int BATCH_BTN_X = 266;
+    public static final int BATCH_BTN_W = 66;
 
     public static final int INV_X = 89;
     public static final int INV_Y = 128;
     public static final int INV_LABEL_Y = 116;
-
-    public static final int FEEDBACK_X = 8;
-    public static final int FEEDBACK_Y = 214;
-    public static final int FEEDBACK_W = 324;
 
     private VftLayout() {
     }

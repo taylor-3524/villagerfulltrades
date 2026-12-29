@@ -62,7 +62,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
 
     private final int entityId;
     private @Nullable EditBox searchBox;
-    private @Nullable TradeButton tradeButton;
+    private @Nullable PurchaseButton confirmButton;
+    private @Nullable PurchaseButton batchButton;
     private boolean draggingScrollbar;
     private int dragOffsetY;
     private boolean searchEditable = true;
@@ -93,16 +94,27 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         this.searchBox = box;
         this.addRenderableWidget(box);
 
-        TradeButton button = new TradeButton(
+        PurchaseButton confirm = new PurchaseButton(
                 this.leftPos + VftLayout.TRADE_BTN_X,
                 this.topPos + VftLayout.TRADE_BTN_Y,
                 VftLayout.TRADE_BTN_W,
                 VftLayout.TRADE_BTN_H,
-                Component.literal("交易"),
-                this::onTradeButtonPressed
+                Component.literal("确认购买"),
+                this::onConfirmPurchasePressed
         );
-        this.tradeButton = button;
-        this.addRenderableWidget(button);
+        this.confirmButton = confirm;
+        this.addRenderableWidget(confirm);
+
+        PurchaseButton batch = new PurchaseButton(
+                this.leftPos + VftLayout.BATCH_BTN_X,
+                this.topPos + VftLayout.TRADE_BTN_Y,
+                VftLayout.BATCH_BTN_W,
+                VftLayout.TRADE_BTN_H,
+                Component.literal("批量购买"),
+                this::onBatchPurchasePressed
+        );
+        this.batchButton = batch;
+        this.addRenderableWidget(batch);
         this.positionWidgets();
     }
 
@@ -119,9 +131,13 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             this.searchBox.setX(this.leftPos + VftLayout.SEARCH_X);
             this.searchBox.setY(this.topPos + VftLayout.SEARCH_Y);
         }
-        if (this.tradeButton != null) {
-            this.tradeButton.setX(this.leftPos + VftLayout.TRADE_BTN_X);
-            this.tradeButton.setY(this.topPos + VftLayout.TRADE_BTN_Y);
+        if (this.confirmButton != null) {
+            this.confirmButton.setX(this.leftPos + VftLayout.TRADE_BTN_X);
+            this.confirmButton.setY(this.topPos + VftLayout.TRADE_BTN_Y);
+        }
+        if (this.batchButton != null) {
+            this.batchButton.setX(this.leftPos + VftLayout.BATCH_BTN_X);
+            this.batchButton.setY(this.topPos + VftLayout.TRADE_BTN_Y);
         }
     }
 
@@ -130,13 +146,17 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         sync.tick();
         boolean dialog = sync.dialogOpen();
-        if (this.tradeButton != null) {
-            TradeEntry selected = sync.selectedEntry();
-            this.tradeButton.active = !dialog
-                    && sync.state() == ClientTradeSync.State.READY
-                    && selected != null
-                    && selected.unlocked()
-                    && !selected.soldOut();
+        TradeEntry selected = sync.selectedEntry();
+        boolean purchasable = !dialog
+                && sync.state() == ClientTradeSync.State.READY
+                && selected != null
+                && selected.unlocked()
+                && !selected.soldOut();
+        if (this.confirmButton != null) {
+            this.confirmButton.active = purchasable;
+        }
+        if (this.batchButton != null) {
+            this.batchButton.active = purchasable;
         }
         if (this.searchBox != null) {
             boolean editable = !dialog;
@@ -238,20 +258,32 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         ClientPlayNetworking.send(new SelectTradePayload(this.entityId, entry.tradeId(), mode));
     }
 
-    private void onTradeButtonPressed(boolean shift) {
+    private void onConfirmPurchasePressed() {
+        TradeEntry selected = this.purchasableSelection();
+        if (selected == null) {
+            return;
+        }
+        ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.TO_INVENTORY));
+    }
+
+    private void onBatchPurchasePressed() {
+        TradeEntry selected = this.purchasableSelection();
+        if (selected == null) {
+            return;
+        }
+        ClientPlayNetworking.send(new ExecuteBatchPayload(this.entityId, selected.tradeId()));
+    }
+
+    private @Nullable TradeEntry purchasableSelection() {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         if (sync.dialogOpen() || sync.state() != ClientTradeSync.State.READY) {
-            return;
+            return null;
         }
         TradeEntry selected = sync.selectedEntry();
         if (selected == null || !selected.unlocked() || selected.soldOut()) {
-            return;
+            return null;
         }
-        if (shift) {
-            ClientPlayNetworking.send(new ExecuteBatchPayload(this.entityId, selected.tradeId()));
-        } else {
-            ClientPlayNetworking.send(new TakeResultPayload(this.entityId, selected.tradeId(), TakeResultPayload.TO_INVENTORY));
-        }
+        return selected;
     }
 
     private void handleDialogClick(double mx, double my, MouseButtonEvent event) {
@@ -394,14 +426,16 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         this.renderList(graphics, localX, localY);
         this.renderSlots(graphics, localX, localY);
         this.renderRightPanel(graphics);
-        this.renderFeedback(graphics);
         graphics.pose().popMatrix();
 
         if (this.searchBox != null) {
             this.searchBox.extractRenderState(graphics, mouseX, mouseY, a);
         }
-        if (this.tradeButton != null) {
-            this.tradeButton.extractRenderState(graphics, mouseX, mouseY, a);
+        if (this.confirmButton != null) {
+            this.confirmButton.extractRenderState(graphics, mouseX, mouseY, a);
+        }
+        if (this.batchButton != null) {
+            this.batchButton.extractRenderState(graphics, mouseX, mouseY, a);
         }
 
         if (sync.dialogOpen()) {
@@ -580,43 +614,63 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
 
     private void renderRightPanel(GuiGraphicsExtractor graphics) {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
-        int arrowX = VftLayout.ARROW_X;
-        int arrowY = VftLayout.ARROW_Y;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_SPRITE, arrowX, arrowY, 10, 9);
-        TradeEntry selected = sync.selectedEntry();
-        if (selected == null) {
-            return;
+        int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
+        graphics.centeredText(this.font, "代价", (VftLayout.PAY1_X + VftLayout.PAY2_X + 16) / 2, VftLayout.SLOT_TITLE_Y, TEXT_DARK);
+        graphics.centeredText(this.font, "获得", VftLayout.RESULT_X + 8, VftLayout.SLOT_TITLE_Y, TEXT_DARK);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_SPRITE, VftLayout.ARROW_X, VftLayout.ARROW_Y, 10, 9);
+        if (sync.progressKnown()) {
+            graphics.centeredText(this.font, this.progressText(), centerX, VftLayout.PROGRESS_TEXT_Y, TEXT_DARK);
         }
-        String xpText = this.xpText(selected);
-        graphics.centeredText(this.font, xpText, VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2, VftLayout.XP_TEXT_Y, TEXT_DARK);
-        if (selected.unlocked() && !selected.soldOut() && sync.state() == ClientTradeSync.State.READY) {
-            int check = classifyClient(
-                    selected,
-                    this.menu.vftTradeContainer().getItem(0),
-                    this.menu.vftTradeContainer().getItem(1)
-            );
-            String status = check == 1 ? "支付物不足" : (check == 2 ? "支付槽物品与当前交易不符" : "");
-            if (!status.isEmpty()) {
-                graphics.centeredText(this.font, status, VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2, VftLayout.STATUS_TEXT_Y, TEXT_RED);
+        TradeEntry selected = sync.selectedEntry();
+        String liveStatus = "";
+        if (selected != null) {
+            graphics.centeredText(this.font, this.xpText(selected), centerX, VftLayout.XP_TEXT_Y, TEXT_DARK);
+            if (selected.unlocked() && !selected.soldOut() && sync.state() == ClientTradeSync.State.READY) {
+                int check = classifyClient(
+                        selected,
+                        this.menu.vftTradeContainer().getItem(0),
+                        this.menu.vftTradeContainer().getItem(1)
+                );
+                liveStatus = check == 1 ? "支付物不足" : (check == 2 ? "支付槽物品与当前交易不符" : "");
             }
         }
+        this.renderPrompt(graphics, this.promptMessage(liveStatus));
     }
 
-    private void renderFeedback(GuiGraphicsExtractor graphics) {
+    private String progressText() {
+        ClientTradeSync sync = ClientTradeSync.INSTANCE;
+        if (sync.progressWandering()) {
+            return "流浪商人";
+        }
+        int level = sync.progressLevel();
+        int span = sync.progressXpSpan();
+        if (span <= 0) {
+            return "等级 " + level + "（已满级）";
+        }
+        return "等级 " + level + "  经验 " + sync.progressXp() + "/" + span;
+    }
+
+    private String promptMessage(String liveStatus) {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         String message = sync.feedback();
-        if (message.isEmpty()) {
+        if (!message.isEmpty() && System.currentTimeMillis() - sync.feedbackAtMs() <= 8000L) {
+            return message;
+        }
+        return liveStatus == null ? "" : liveStatus;
+    }
+
+    private void renderPrompt(GuiGraphicsExtractor graphics, String message) {
+        if (message == null || message.isEmpty()) {
             return;
         }
-        long elapsed = System.currentTimeMillis() - sync.feedbackAtMs();
-        if (elapsed > 8000L) {
-            return;
-        }
-        List<FormattedCharSequence> lines = this.font.split(Component.literal(message), VftLayout.FEEDBACK_W);
-        int y = VftLayout.FEEDBACK_Y;
-        for (int i = 0; i < lines.size() && i < 2; i++) {
-            graphics.text(this.font, lines.get(i), VftLayout.FEEDBACK_X, y, TEXT_DARK, false);
-            y += 10;
+        List<FormattedCharSequence> lines = this.font.split(Component.literal(message), VftLayout.PROMPT_W);
+        int count = Math.min(lines.size(), 3);
+        int textHeight = count * 8 + Math.max(0, count - 1);
+        int y = VftLayout.PROMPT_Y + Math.max(0, (VftLayout.PROMPT_H - textHeight) / 2);
+        int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
+        for (int i = 0; i < count; i++) {
+            graphics.centeredText(this.font, lines.get(i), centerX, y, TEXT_RED);
+            y += 9;
         }
     }
 
@@ -724,7 +778,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             cost += " + " + costText(entry.costB());
         }
         if (!cost.isEmpty()) {
-            lines.add(Component.literal(cost).withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.literal("支付：" + cost).withStyle(ChatFormatting.YELLOW));
         }
         lines.add(Component.literal(this.xpText(entry)).withStyle(ChatFormatting.GREEN));
         if (entry.soldOut()) {
@@ -818,10 +872,10 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         return Objects.equals(slot.get(component.type()), component.value());
     }
 
-    private static final class TradeButton extends AbstractButton {
-        private final java.util.function.Consumer<Boolean> callback;
+    private static final class PurchaseButton extends AbstractButton {
+        private final Runnable callback;
 
-        private TradeButton(int x, int y, int width, int height, Component message, java.util.function.Consumer<Boolean> callback) {
+        private PurchaseButton(int x, int y, int width, int height, Component message, Runnable callback) {
             super(x, y, width, height, message);
             this.callback = callback;
         }
@@ -829,7 +883,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         @Override
         public void onPress(InputWithModifiers input) {
             if (this.active) {
-                this.callback.accept(input.hasShiftDown());
+                this.callback.run();
             }
         }
 
