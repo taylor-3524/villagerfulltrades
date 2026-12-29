@@ -1,6 +1,7 @@
 package com.example.villagerfulltrades.client;
 
 import com.example.villagerfulltrades.VftLayout;
+import com.example.villagerfulltrades.net.PurchaseNoticePayload;
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
 import com.example.villagerfulltrades.net.SyncVillagerProgressPayload;
@@ -57,6 +58,7 @@ public final class ClientTradeSync {
     private int scrollRow;
     private String feedback = "";
     private long feedbackAtMs;
+    private boolean feedbackPositive;
 
     private int unlockDialogTradeId = -1;
     private int unlockDialogCost;
@@ -90,6 +92,7 @@ public final class ClientTradeSync {
         this.scrollRow = 0;
         this.feedback = "";
         this.feedbackAtMs = 0L;
+        this.feedbackPositive = false;
         this.unlockDialogTradeId = -1;
         this.unlockDialogCost = 0;
         this.unlockDialogWaiting = false;
@@ -254,14 +257,35 @@ public final class ClientTradeSync {
         return this.feedbackAtMs;
     }
 
+    public boolean feedbackPositive() {
+        return this.feedbackPositive;
+    }
+
     public void showFeedback(String message) {
+        this.pushFeedback(message, false);
+    }
+
+    private void pushFeedback(String message, boolean positive) {
         this.feedback = message == null ? "" : message;
         this.feedbackAtMs = System.currentTimeMillis();
+        this.feedbackPositive = positive;
         if (this.unlockDialogWaiting) {
             this.unlockDialogTradeId = -1;
             this.unlockDialogWaiting = false;
             this.pendingUnlockTradeId = -1;
         }
+    }
+
+    public void onPurchaseNotice(PurchaseNoticePayload notice) {
+        if (notice.entityId() != this.entityId || this.entityId == -1) {
+            return;
+        }
+        String name = notice.item().isEmpty() ? "物品" : notice.item().getHoverName().getString();
+        String message = name + "已自动放入背包";
+        if (notice.total() > 1) {
+            message += " x" + notice.total();
+        }
+        this.pushFeedback(message, true);
     }
 
     public int unlockDialogTradeId() {

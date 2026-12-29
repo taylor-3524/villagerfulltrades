@@ -3,6 +3,7 @@ package com.example.villagerfulltrades.client;
 import com.example.villagerfulltrades.menu.CustomMerchantMenu;
 import com.example.villagerfulltrades.net.HandshakeRequestPayload;
 import com.example.villagerfulltrades.net.HandshakeResponsePayload;
+import com.example.villagerfulltrades.net.PurchaseNoticePayload;
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
 import com.example.villagerfulltrades.net.SyncVillagerProgressPayload;
@@ -42,6 +43,11 @@ public final class VftClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(SyncVillagerProgressPayload.TYPE, (payload, context) -> {
             if (isTradeScreenFor(payload.entityId())) {
                 ClientTradeSync.INSTANCE.onProgress(payload);
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(PurchaseNoticePayload.TYPE, (payload, context) -> {
+            if (isTradeScreenFor(payload.entityId())) {
+                ClientTradeSync.INSTANCE.onPurchaseNotice(payload);
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(TradeFeedbackPayload.TYPE, (payload, context) -> {

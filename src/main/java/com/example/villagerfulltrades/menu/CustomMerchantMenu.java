@@ -44,6 +44,9 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
     private int selectedTradeId = -1;
     private int syncId;
     private boolean previewSyncing;
+    /** Result item (count 1) and accumulated count of the most recent consecutive purchases. */
+    private @Nullable ItemStack lastPurchaseItem;
+    private int lastPurchaseTotal;
 
     /** Server-side constructor. */
     public CustomMerchantMenu(int containerId, Inventory inventory, AbstractVillager merchant) {
@@ -100,6 +103,19 @@ public class CustomMerchantMenu extends AbstractContainerMenu {
 
     public void vftSetPreviewSyncing(boolean previewSyncing) {
         this.previewSyncing = previewSyncing;
+    }
+
+    public @Nullable ItemStack vftLastPurchaseItem() {
+        return this.lastPurchaseItem;
+    }
+
+    public int vftLastPurchaseTotal() {
+        return this.lastPurchaseTotal;
+    }
+
+    public void vftSetLastPurchase(ItemStack item, int total) {
+        this.lastPurchaseItem = item.copyWithCount(1);
+        this.lastPurchaseTotal = total;
     }
 
     private void onTradeContainerChanged() {

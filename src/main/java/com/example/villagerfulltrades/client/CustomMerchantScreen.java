@@ -54,6 +54,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int TEXT_DARK = 0xFF404040;
     private static final int TEXT_RED = 0xFFAA0000;
     private static final int TEXT_GRAY = 0xFF606060;
+    private static final int TEXT_GREEN = 0xFF1E7B1E;
     private static final int AVAILABLE_TINT = 0x5538B54A;
     private static final int LOCK_MASK = 0xC8B8B8B8;
     private static final int SOLD_OUT_MASK = 0xC0404040;
@@ -600,7 +601,21 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
                 liveStatus = check == 1 ? "支付物不足" : (check == 2 ? "支付槽物品与当前交易不符" : "");
             }
         }
-        this.renderPrompt(graphics, this.promptMessage(liveStatus));
+        String feedback = this.freshFeedback();
+        if (feedback != null) {
+            this.renderPrompt(graphics, feedback, sync.feedbackPositive() ? TEXT_GREEN : TEXT_RED);
+        } else if (!liveStatus.isEmpty()) {
+            this.renderPrompt(graphics, liveStatus, TEXT_RED);
+        }
+    }
+
+    private @Nullable String freshFeedback() {
+        ClientTradeSync sync = ClientTradeSync.INSTANCE;
+        String message = sync.feedback();
+        if (!message.isEmpty() && System.currentTimeMillis() - sync.feedbackAtMs() <= 8000L) {
+            return message;
+        }
+        return null;
     }
 
     private String progressText() {
@@ -616,16 +631,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         return "等级 " + level + "  经验 " + sync.progressXp() + "/" + span;
     }
 
-    private String promptMessage(String liveStatus) {
-        ClientTradeSync sync = ClientTradeSync.INSTANCE;
-        String message = sync.feedback();
-        if (!message.isEmpty() && System.currentTimeMillis() - sync.feedbackAtMs() <= 8000L) {
-            return message;
-        }
-        return liveStatus == null ? "" : liveStatus;
-    }
-
-    private void renderPrompt(GuiGraphicsExtractor graphics, String message) {
+    private void renderPrompt(GuiGraphicsExtractor graphics, String message, int color) {
         if (message == null || message.isEmpty()) {
             return;
         }
@@ -635,7 +641,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         int y = VftLayout.PROMPT_Y + Math.max(0, (VftLayout.PROMPT_H - textHeight) / 2);
         int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
         for (int i = 0; i < count; i++) {
-            graphics.centeredText(this.font, lines.get(i), centerX, y, TEXT_RED);
+            graphics.centeredText(this.font, lines.get(i), centerX, y, color);
             y += 9;
         }
     }

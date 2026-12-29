@@ -3,6 +3,7 @@ package com.example.villagerfulltrades.server;
 import com.example.villagerfulltrades.menu.CustomMerchantMenu;
 import com.example.villagerfulltrades.menu.VftMenuProvider;
 import com.example.villagerfulltrades.net.ExecuteBatchPayload;
+import com.example.villagerfulltrades.net.PurchaseNoticePayload;
 import com.example.villagerfulltrades.net.SelectTradePayload;
 import com.example.villagerfulltrades.net.SyncTradesChunkPayload;
 import com.example.villagerfulltrades.net.SyncTradesHeaderPayload;
@@ -526,13 +527,17 @@ public final class VftTradeService {
             feedback(player, "背包已满");
             return;
         }
-        executePurchaseSets(player, villager, offer, tc, sets);
+        int executed = executePurchaseSets(player, villager, offer, tc, sets);
         // Reset the trade area instead of preparing the next trade of the same item.
         menu.vftSetSelectedTradeId(-1);
         PaymentHelper.clearSlotsToInventory(player, tc);
         resync(player, menu);
-        // Clear any stale prompt (such as "支付物不足") so the reset area shows no error hint.
-        feedback(player, "");
+        // Shows the green "已自动放入背包" notice (also replaces stale prompts such as "支付物不足").
+        if (executed > 0) {
+            sendPurchaseNotice(player, menu, result, executed * result.getCount());
+        } else {
+            feedback(player, "");
+        }
     }
 
     /**
@@ -593,16 +598,20 @@ public final class VftTradeService {
             feedback(player, "背包已满");
             return;
         }
-        executePurchaseSets(player, villager, offer, tc, sets);
+        int executed = executePurchaseSets(player, villager, offer, tc, sets);
         // Prepare the same number of sets from the player inventory for the next purchase.
-        int nextSets = Math.min(sets, PaymentHelper.maxStagedSets(offer));
+        int nextSets = Math.min(executed, PaymentHelper.maxStagedSets(offer));
         PaymentHelper.fillToSets(player, tc, offer, nextSets);
         resync(player, menu);
-        feedback(player, "");
+        if (executed > 0) {
+            sendPurchaseNotice(player, menu, result, executed * result.getCount());
+        } else {
+            feedback(player, "");
+        }
     }
 
     /** Executes payment sets one by one, delivering each result to the player inventory and awarding trade xp. */
-    private static void executePurchaseSets(
+    private static int executePurchaseSets(
             ServerPlayer player,
             AbstractVillager villager,
             MerchantOffer offer,
@@ -612,6 +621,7 @@ public final class VftTradeService {
         VillagerVftData data = FullTradeManager.data(villager);
         boolean previousBatch = data.batchInProgress;
         data.batchInProgress = true;
+        int executed = 0;
         try {
             for (int i = 0; i < sets; i++) {
                 if (!PaymentHelper.consumePayment(offer, tc)) {
@@ -621,10 +631,30 @@ public final class VftTradeService {
                 ItemStack output = offer.getResult().copy();
                 PaymentHelper.addToInventory(player, output);
                 awardTrade(player, villager, offer, output);
+                executed++;
             }
         } finally {
             data.batchInProgress = previousBatch;
         }
+        return executed;
+    }
+
+    /**
+     * Sends the green purchase notice. Consecutive purchases of the same item accumulate their obtained quantity
+     * ("已自动放入背包 xN"); switching to another item restarts the count.
+     */
+    private static void sendPurchaseNotice(ServerPlayer player, CustomMerchantMenu menu, ItemStack result, int obtained) {
+        if (obtained <= 0 || result.isEmpty()) {
+            return;
+        }
+        ItemStack template = result.copyWithCount(1);
+        int total = obtained;
+        ItemStack last = menu.vftLastPurchaseItem();
+        if (last != null && ItemStack.isSameItemSameComponents(last, template)) {
+            total += menu.vftLastPurchaseTotal();
+        }
+        menu.vftSetLastPurchase(template, total);
+        ServerPlayNetworking.send(player, new PurchaseNoticePayload(menu.vftEntityId(), template, total));
     }
 
     private static boolean awardTrade(ServerPlayer player, AbstractVillager villager, MerchantOffer offer, ItemStack result) {
