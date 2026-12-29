@@ -55,7 +55,6 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int TEXT_RED = 0xFFAA0000;
     private static final int TEXT_GRAY = 0xFF606060;
     private static final int LOCK_MASK = 0x99C0C0C0;
-    private static final int LOCK_LINE = 0xFFFF0000;
 
     private static final int DIALOG_W = 220;
     private static final int DIALOG_H = 90;
@@ -533,9 +532,6 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         }
         if (!entry.unlocked()) {
             graphics.fill(cx, cy, cx + 16, cy + 16, LOCK_MASK);
-            for (int i = 0; i < 16; i++) {
-                graphics.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, LOCK_LINE);
-            }
         }
         if (selected) {
             graphics.outline(cx - 1, cy - 1, 18, 18, 0xFFFFFFFF);
