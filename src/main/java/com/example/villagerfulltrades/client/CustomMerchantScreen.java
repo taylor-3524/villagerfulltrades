@@ -54,7 +54,9 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int TEXT_DARK = 0xFF404040;
     private static final int TEXT_RED = 0xFFAA0000;
     private static final int TEXT_GRAY = 0xFF606060;
-    private static final int LOCK_MASK = 0x99C0C0C0;
+    private static final int AVAILABLE_TINT = 0x5538B54A;
+    private static final int LOCK_MASK = 0xC8B8B8B8;
+    private static final int SOLD_OUT_MASK = 0xC0404040;
 
     private static final int DIALOG_W = 220;
     private static final int DIALOG_H = 90;
@@ -522,15 +524,18 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     }
 
     private void renderListCell(GuiGraphicsExtractor graphics, int cx, int cy, TradeEntry entry, boolean selected) {
+        boolean available = entry.unlocked() && !entry.soldOut();
+        if (available) {
+            graphics.fill(cx, cy, cx + 16, cy + 16, AVAILABLE_TINT);
+        }
         ItemStack output = entry.output();
         if (!output.isEmpty()) {
             graphics.item(output, cx, cy, cx * 31 + cy);
             graphics.itemDecorations(this.font, output, cx, cy);
         }
         if (entry.soldOut()) {
-            graphics.fill(cx, cy, cx + 16, cy + 16, 0x99606060);
-        }
-        if (!entry.unlocked()) {
+            graphics.fill(cx, cy, cx + 16, cy + 16, SOLD_OUT_MASK);
+        } else if (!entry.unlocked()) {
             graphics.fill(cx, cy, cx + 16, cy + 16, LOCK_MASK);
         }
         if (selected) {
