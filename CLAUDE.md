@@ -22,4 +22,5 @@ Minecraft Java 26.3 Fabric 双端模组，包名 `com.example.villagerfulltrades
 - 修改后必须执行 `./gradlew clean build` 并汇报结果
 - 不要修改 `villagerfulltrades-prompt.md` 中的已定稿规则，除非我明确要求
 - 不要提交 API Key、Token 或 `.ccgui/`
-- 开发及修改完成后自动 git add, commit, push 
+- 开发及修改完成后自动 git add, commit, push
+- 按照业界通用规则在修改时自动修改版本号
