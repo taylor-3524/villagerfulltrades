@@ -58,7 +58,8 @@ public final class ClientTradeSync {
     private int scrollRow;
     private String feedback = "";
     private long feedbackAtMs;
-    private boolean feedbackPositive;
+    private String purchaseNotice = "";
+    private long purchaseNoticeAtMs;
 
     private int unlockDialogTradeId = -1;
     private int unlockDialogCost;
@@ -92,7 +93,8 @@ public final class ClientTradeSync {
         this.scrollRow = 0;
         this.feedback = "";
         this.feedbackAtMs = 0L;
-        this.feedbackPositive = false;
+        this.purchaseNotice = "";
+        this.purchaseNoticeAtMs = 0L;
         this.unlockDialogTradeId = -1;
         this.unlockDialogCost = 0;
         this.unlockDialogWaiting = false;
@@ -257,18 +259,17 @@ public final class ClientTradeSync {
         return this.feedbackAtMs;
     }
 
-    public boolean feedbackPositive() {
-        return this.feedbackPositive;
+    public String purchaseNotice() {
+        return this.purchaseNotice;
+    }
+
+    public long purchaseNoticeAtMs() {
+        return this.purchaseNoticeAtMs;
     }
 
     public void showFeedback(String message) {
-        this.pushFeedback(message, false);
-    }
-
-    private void pushFeedback(String message, boolean positive) {
         this.feedback = message == null ? "" : message;
         this.feedbackAtMs = System.currentTimeMillis();
-        this.feedbackPositive = positive;
         if (this.unlockDialogWaiting) {
             this.unlockDialogTradeId = -1;
             this.unlockDialogWaiting = false;
@@ -285,7 +286,11 @@ public final class ClientTradeSync {
         if (notice.total() > 1) {
             message += " x" + notice.total();
         }
-        this.pushFeedback(message, true);
+        this.purchaseNotice = message;
+        this.purchaseNoticeAtMs = System.currentTimeMillis();
+        // A successful purchase supersedes stale error prompts.
+        this.feedback = "";
+        this.feedbackAtMs = 0L;
     }
 
     public int unlockDialogTradeId() {

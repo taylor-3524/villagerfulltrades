@@ -599,6 +599,18 @@ public final class VftTradeService {
             return;
         }
         int executed = executePurchaseSets(player, villager, offer, tc, sets);
+        if (offer.isOutOfStock()) {
+            // Stock exhausted: no further purchase is possible, return unused payment and prompt "已售罄".
+            PaymentHelper.clearSlotsToInventory(player, tc);
+            resync(player, menu);
+            if (executed > 0) {
+                sendPurchaseNotice(player, menu, result, executed * result.getCount());
+            } else {
+                feedback(player, "");
+            }
+            feedback(player, "该交易已售罄");
+            return;
+        }
         // Prepare the same number of sets from the player inventory for the next purchase.
         int nextSets = Math.min(executed, PaymentHelper.maxStagedSets(offer));
         PaymentHelper.fillToSets(player, tc, offer, nextSets);

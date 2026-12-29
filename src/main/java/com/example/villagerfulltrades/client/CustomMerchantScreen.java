@@ -149,16 +149,16 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         sync.tick();
         boolean dialog = sync.dialogOpen();
         TradeEntry selected = sync.selectedEntry();
-        boolean purchasable = !dialog
+        boolean selectedUnlocked = !dialog
                 && sync.state() == ClientTradeSync.State.READY
                 && selected != null
-                && selected.unlocked()
-                && !selected.soldOut();
+                && selected.unlocked();
         if (this.confirmButton != null) {
-            this.confirmButton.active = purchasable;
+            this.confirmButton.active = selectedUnlocked && !selected.soldOut();
         }
         if (this.batchButton != null) {
-            this.batchButton.active = purchasable;
+            // Kept clickable when sold out so the server can answer with "该交易已售罄".
+            this.batchButton.active = selectedUnlocked;
         }
         if (this.searchBox != null) {
             boolean editable = !dialog;
@@ -269,8 +269,12 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     }
 
     private void onContinuousPurchasePressed() {
-        TradeEntry selected = this.purchasableSelection();
-        if (selected == null) {
+        ClientTradeSync sync = ClientTradeSync.INSTANCE;
+        if (sync.dialogOpen() || sync.state() != ClientTradeSync.State.READY) {
+            return;
+        }
+        TradeEntry selected = sync.selectedEntry();
+        if (selected == null || !selected.unlocked()) {
             return;
         }
         ClientPlayNetworking.send(new ExecuteBatchPayload(this.entityId, selected.tradeId()));
@@ -601,18 +605,26 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
                 liveStatus = check == 1 ? "支付物不足" : (check == 2 ? "支付槽物品与当前交易不符" : "");
             }
         }
-        String feedback = this.freshFeedback();
-        if (feedback != null) {
-            this.renderPrompt(graphics, feedback, sync.feedbackPositive() ? TEXT_GREEN : TEXT_RED);
-        } else if (!liveStatus.isEmpty()) {
-            this.renderPrompt(graphics, liveStatus, TEXT_RED);
+        String error = this.freshFeedback();
+        if (error == null && !liveStatus.isEmpty()) {
+            error = liveStatus;
         }
+        this.renderPrompt(graphics, this.freshPurchaseNotice(), error);
     }
 
     private @Nullable String freshFeedback() {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         String message = sync.feedback();
         if (!message.isEmpty() && System.currentTimeMillis() - sync.feedbackAtMs() <= 8000L) {
+            return message;
+        }
+        return null;
+    }
+
+    private @Nullable String freshPurchaseNotice() {
+        ClientTradeSync sync = ClientTradeSync.INSTANCE;
+        String message = sync.purchaseNotice();
+        if (!message.isEmpty() && System.currentTimeMillis() - sync.purchaseNoticeAtMs() <= 8000L) {
             return message;
         }
         return null;
@@ -631,17 +643,28 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         return "等级 " + level + "  经验 " + sync.progressXp() + "/" + span;
     }
 
-    private void renderPrompt(GuiGraphicsExtractor graphics, String message, int color) {
-        if (message == null || message.isEmpty()) {
+    private void renderPrompt(GuiGraphicsExtractor graphics, @Nullable String notice, @Nullable String error) {
+        List<FormattedCharSequence> redLines = error == null
+                ? List.of()
+                : this.font.split(Component.literal(error), VftLayout.PROMPT_W);
+        int redCount = Math.min(redLines.size(), 3);
+        List<FormattedCharSequence> greenLines = notice == null
+                ? List.of()
+                : this.font.split(Component.literal(notice), VftLayout.PROMPT_W);
+        int greenCount = Math.min(greenLines.size(), 3 - redCount);
+        int count = greenCount + redCount;
+        if (count <= 0) {
             return;
         }
-        List<FormattedCharSequence> lines = this.font.split(Component.literal(message), VftLayout.PROMPT_W);
-        int count = Math.min(lines.size(), 3);
         int textHeight = count * 8 + Math.max(0, count - 1);
         int y = VftLayout.PROMPT_Y + Math.max(0, (VftLayout.PROMPT_H - textHeight) / 2);
         int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
-        for (int i = 0; i < count; i++) {
-            graphics.centeredText(this.font, lines.get(i), centerX, y, color);
+        for (int i = 0; i < greenCount; i++) {
+            graphics.centeredText(this.font, greenLines.get(i), centerX, y, TEXT_GREEN);
+            y += 9;
+        }
+        for (int i = 0; i < redCount; i++) {
+            graphics.centeredText(this.font, redLines.get(i), centerX, y, TEXT_RED);
             y += 9;
         }
     }
