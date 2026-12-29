@@ -219,6 +219,8 @@ public final class VftTradeService {
                 ));
             }
         }
+        // Already-unlocked trades come first; the relative order inside each group is preserved.
+        entries.sort((a, b) -> Boolean.compare(b.unlocked(), a.unlocked()));
         return entries;
     }
 

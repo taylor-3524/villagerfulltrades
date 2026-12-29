@@ -437,6 +437,26 @@ public final class ClientTradeSync {
             this.unlockDialogWaiting = false;
             this.pendingUnlockTradeId = -1;
         }
+        this.ensureSelectedVisible();
+    }
+
+    /** Scrolls the list so the selected trade stays visible after the unlocked-first reordering. */
+    private void ensureSelectedVisible() {
+        if (this.selectedTradeId == -1) {
+            return;
+        }
+        List<TradeEntry> filtered = this.filteredEntries();
+        for (int i = 0; i < filtered.size(); i++) {
+            if (filtered.get(i).tradeId() == this.selectedTradeId) {
+                int row = i / VftLayout.COLS;
+                if (row < this.scrollRow) {
+                    this.setScrollRow(row);
+                } else if (row >= this.scrollRow + VftLayout.ROWS) {
+                    this.setScrollRow(row - VftLayout.ROWS + 1);
+                }
+                return;
+            }
+        }
     }
 
     public void onFeedback(String message) {
