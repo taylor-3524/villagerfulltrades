@@ -10,6 +10,7 @@ Minecraft Java 26.3 Fabric 双端模组，包名 `com.example.villagerfulltrades
 - Gradle wrapper 9.7.1，JDK 25，无 mappings 的 `net.fabricmc.fabric-loom`
 - 构建：`./gradlew clean build`
 - 主产物：`build/libs/villagerfulltrades-1.0.0.jar`
+- jdk25: F:\soft\unzip\jdk25\jdk-25.0.5.1+2\bin
 
 ## 不可改变的玩家可见规则
 - 批量交易无限直到售罄/支付物不足/背包满；不可堆叠产出禁止批量
