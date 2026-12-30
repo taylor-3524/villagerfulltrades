@@ -47,10 +47,19 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final Identifier SLOT_HIGHLIGHT_FRONT = Identifier.withDefaultNamespace("container/slot_highlight_front");
     private static final Identifier ARROW_SPRITE = Identifier.withDefaultNamespace("container/villager/trade_arrow");
     private static final Identifier SCROLLER_SPRITE = Identifier.withDefaultNamespace("widget/scroller");
+    private static final Identifier SCROLLER_TRACK_SPRITE = Identifier.withDefaultNamespace("widget/scroller_background");
+    private static final Identifier XP_BAR_BG_SPRITE = Identifier.withDefaultNamespace("container/villager/experience_bar_background");
+    private static final Identifier XP_BAR_CURRENT_SPRITE = Identifier.withDefaultNamespace("container/villager/experience_bar_current");
+    private static final Identifier BUTTON_SPRITE = Identifier.withDefaultNamespace("widget/button");
+    private static final Identifier BUTTON_HIGHLIGHTED_SPRITE = Identifier.withDefaultNamespace("widget/button_highlighted");
+    private static final Identifier BUTTON_DISABLED_SPRITE = Identifier.withDefaultNamespace("widget/button_disabled");
 
-    private static final int PANEL_BG = 0xFFC6C6C6;
-    private static final int PANEL_EDGE_LIGHT = 0xFFFFFFFF;
-    private static final int PANEL_EDGE_DARK = 0xFF555555;
+    private static final int PANEL_BORDER = 0xFF262626;
+    private static final int PANEL_TOP = 0xFFDDDDDD;
+    private static final int PANEL_BOTTOM = 0xFFBDBDBD;
+    private static final int PANEL_BEVEL_LIGHT = 0x55FFFFFF;
+    private static final int PANEL_BEVEL_DARK = 0x33000000;
+    private static final int PANEL_SHADOW = 0x40000000;
     private static final int TEXT_DARK = 0xFF404040;
     private static final int TEXT_RED = 0xFFAA0000;
     private static final int TEXT_GRAY = 0xFF606060;
@@ -58,6 +67,11 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int AVAILABLE_TINT = 0x5538B54A;
     private static final int LOCK_MASK = 0xC8B8B8B8;
     private static final int SOLD_OUT_MASK = 0xC0404040;
+    private static final int SELECTED_OUTER = 0xFF2B2B2B;
+    private static final int SELECTED_INNER = 0xFFFFD24D;
+    private static final int XP_BAR_Y = 116;
+    private static final int XP_BAR_W = 102;
+    private static final int XP_BAR_H = 5;
 
     private static final int DIALOG_W = 220;
     private static final int DIALOG_H = 90;
@@ -467,16 +481,30 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         graphics.text(this.font, "物品栏", VftLayout.INV_X, VftLayout.INV_LABEL_Y, TEXT_DARK, false);
     }
 
+    /** Vanilla-style raised panel: soft drop shadow, dark outline, vertical gradient fill and bevel edges. */
     private static void drawPanel(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
-        graphics.fill(x, y, x + w, y + h, PANEL_BG);
-        graphics.fill(x, y, x + w - 1, y + 1, PANEL_EDGE_LIGHT);
-        graphics.fill(x, y, x + 1, y + h - 1, PANEL_EDGE_LIGHT);
-        graphics.fill(x + 1, y + h - 1, x + w, y + h, PANEL_EDGE_DARK);
-        graphics.fill(x + w - 1, y + 1, x + w, y + h, PANEL_EDGE_DARK);
+        graphics.fill(x + 2, y + h, x + w + 2, y + h + 2, PANEL_SHADOW);
+        graphics.fill(x + w, y + 2, x + w + 2, y + h + 2, PANEL_SHADOW);
+        graphics.fill(x, y, x + w, y + h, PANEL_BORDER);
+        graphics.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, PANEL_TOP, PANEL_BOTTOM);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, PANEL_BEVEL_LIGHT);
+        graphics.fill(x + 1, y + 1, x + 2, y + h - 1, PANEL_BEVEL_LIGHT);
+        graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, PANEL_BEVEL_DARK);
+        graphics.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, PANEL_BEVEL_DARK);
+    }
+
+    /** Recessed well used behind the trade grid. */
+    private static void drawInset(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        graphics.fill(x, y, x + w, y + h, 0xFF9C9C9C);
+        graphics.fill(x, y, x + w - 1, y + 1, 0xFF6E6E6E);
+        graphics.fill(x, y, x + 1, y + h - 1, 0xFF6E6E6E);
+        graphics.fill(x + 1, y + h - 1, x + w, y + h, 0xFFE8E8E8);
+        graphics.fill(x + w - 1, y + 1, x + w, y + h, 0xFFE8E8E8);
     }
 
     private void renderList(GuiGraphicsExtractor graphics, int localMouseX, int localMouseY) {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
+        drawInset(graphics, VftLayout.LIST_X - 3, VftLayout.LIST_Y - 3, VftLayout.LIST_W + 6, VftLayout.LIST_H + 6);
         for (int row = 0; row < VftLayout.ROWS; row++) {
             for (int col = 0; col < VftLayout.COLS; col++) {
                 int cx = VftLayout.LIST_X + col * VftLayout.CELL;
@@ -513,7 +541,10 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
                             TradeEntry entry = filtered.get(index);
                             int cx = VftLayout.LIST_X + col * VftLayout.CELL;
                             int cy = VftLayout.LIST_Y + row * VftLayout.CELL;
-                            this.renderListCell(graphics, cx, cy, entry, entry.tradeId() == selectedTradeId);
+                            boolean hovered = !sync.dialogOpen()
+                                    && localMouseX >= cx - 1 && localMouseX < cx + 17
+                                    && localMouseY >= cy - 1 && localMouseY < cy + 17;
+                            this.renderListCell(graphics, cx, cy, entry, entry.tradeId() == selectedTradeId, hovered);
                         }
                     }
                     this.renderScrollbar(graphics);
@@ -524,10 +555,18 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         }
     }
 
-    private void renderListCell(GuiGraphicsExtractor graphics, int cx, int cy, TradeEntry entry, boolean selected) {
+    private void renderListCell(GuiGraphicsExtractor graphics, int cx, int cy, TradeEntry entry, boolean selected, boolean hovered) {
+        if (hovered) {
+            // 与物品槽一致的悬停高亮
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_BACK, cx - 4, cy - 4, 24, 24);
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, cx - 1, cy - 1, 18, 18);
+        }
         boolean available = entry.unlocked() && !entry.soldOut();
         if (available) {
             graphics.fill(cx, cy, cx + 16, cy + 16, AVAILABLE_TINT);
+        }
+        if (selected) {
+            graphics.fill(cx, cy, cx + 16, cy + 16, 0x33FFD24D);
         }
         ItemStack output = entry.output();
         if (!output.isEmpty()) {
@@ -539,8 +578,12 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         } else if (!entry.unlocked()) {
             graphics.fill(cx, cy, cx + 16, cy + 16, LOCK_MASK);
         }
+        if (hovered) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_HIGHLIGHT_FRONT, cx - 4, cy - 4, 24, 24);
+        }
         if (selected) {
-            graphics.outline(cx - 1, cy - 1, 18, 18, 0xFFFFFFFF);
+            graphics.outline(cx - 2, cy - 2, 20, 20, SELECTED_OUTER);
+            graphics.outline(cx - 1, cy - 1, 18, 18, SELECTED_INNER);
         }
     }
 
@@ -548,8 +591,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         int x = VftLayout.SCROLL_X;
         int y = VftLayout.SCROLL_Y;
-        graphics.fill(x + 1, y, x + VftLayout.SCROLL_W - 1, y + VftLayout.SCROLL_H, 0xFF8B8B8B);
-        graphics.fill(x + 1, y, x + 2, y + VftLayout.SCROLL_H, 0xFF373737);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER_TRACK_SPRITE, x + 1, y, 6, VftLayout.SCROLL_H);
         int max = sync.maxScrollRow();
         if (max <= 0) {
             return;
@@ -587,6 +629,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_SPRITE, VftLayout.ARROW_X, VftLayout.ARROW_Y, 10, 9);
         if (sync.progressKnown()) {
             graphics.centeredText(this.font, this.progressText(), centerX, VftLayout.PROGRESS_TEXT_Y, TEXT_DARK);
+            this.renderXpBar(graphics, sync, centerX);
         }
         TradeEntry selected = sync.selectedEntry();
         String liveStatus = "";
@@ -606,6 +649,21 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             error = liveStatus;
         }
         this.renderPrompt(graphics, this.freshPurchaseNotice(), error);
+    }
+
+    private void renderXpBar(GuiGraphicsExtractor graphics, ClientTradeSync sync, int centerX) {
+        if (sync.progressWandering()) {
+            return;
+        }
+        int x = centerX - XP_BAR_W / 2;
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, XP_BAR_BG_SPRITE, x, XP_BAR_Y, XP_BAR_W, XP_BAR_H);
+        int span = sync.progressXpSpan();
+        int filled = span <= 0
+                ? XP_BAR_W
+                : Mth.clamp((int) Math.round((double) sync.progressXp() * XP_BAR_W / span), 0, XP_BAR_W);
+        if (filled > 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, XP_BAR_CURRENT_SPRITE, XP_BAR_W, XP_BAR_H, 0, 0, x, XP_BAR_Y, filled, XP_BAR_H);
+        }
     }
 
     private @Nullable String freshFeedback() {
@@ -678,8 +736,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         int dx = this.leftPos + this.dialogX();
         int dy = this.topPos + this.dialogY();
         graphics.fill(0, 0, this.width, this.height, 0x90000000);
-        graphics.fill(dx - 1, dy - 1, dx + DIALOG_W + 1, dy + DIALOG_H + 1, 0xFF202020);
-        graphics.fill(dx, dy, dx + DIALOG_W, dy + DIALOG_H, PANEL_BG);
+        drawPanel(graphics, dx, dy, DIALOG_W, DIALOG_H);
         graphics.centeredText(this.font, Component.literal("解锁交易"), dx + DIALOG_W / 2, dy + 8, TEXT_DARK);
         int cost = sync.unlockDialogCost();
         graphics.centeredText(this.font, Component.literal("支付 " + cost + " 级经验解锁该商品？"), dx + DIALOG_W / 2, dy + 26, TEXT_DARK);
@@ -692,17 +749,14 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         int buttonY = dy + 62;
         boolean hoverConfirm = !waiting && mouseX >= confirmX && mouseX < confirmX + 84 && mouseY >= buttonY && mouseY < buttonY + 18;
         boolean hoverCancel = !waiting && mouseX >= cancelX && mouseX < cancelX + 84 && mouseY >= buttonY && mouseY < buttonY + 18;
-        drawDialogButton(graphics, confirmX, buttonY, 84, 18, waiting ? "请稍候…" : "确认支付", waiting ? 0xFF909090 : TEXT_DARK, hoverConfirm);
-        drawDialogButton(graphics, cancelX, buttonY, 84, 18, "取消", waiting ? 0xFF909090 : TEXT_DARK, hoverCancel);
+        drawDialogButton(graphics, confirmX, buttonY, 84, 18, waiting ? "请稍候…" : "确认支付", waiting, hoverConfirm);
+        drawDialogButton(graphics, cancelX, buttonY, 84, 18, "取消", waiting, hoverCancel);
     }
 
-    private void drawDialogButton(GuiGraphicsExtractor graphics, int x, int y, int w, int h, String label, int color, boolean hovered) {
-        int bg = hovered ? 0xFFD8D8D8 : 0xFFB0B0B0;
-        graphics.fill(x, y, x + w, y + h, bg);
-        graphics.fill(x, y, x + w - 1, y + 1, PANEL_EDGE_LIGHT);
-        graphics.fill(x, y, x + 1, y + h - 1, PANEL_EDGE_LIGHT);
-        graphics.fill(x + 1, y + h - 1, x + w, y + h, PANEL_EDGE_DARK);
-        graphics.fill(x + w - 1, y + 1, x + w, y + h, PANEL_EDGE_DARK);
+    private void drawDialogButton(GuiGraphicsExtractor graphics, int x, int y, int w, int h, String label, boolean disabled, boolean hovered) {
+        Identifier sprite = disabled ? BUTTON_DISABLED_SPRITE : (hovered ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, w, h);
+        int color = disabled ? 0xFFA0A0A0 : 0xFFFFFFFF;
         graphics.centeredText(this.font, label, x + w / 2, y + (h - 8) / 2, color);
     }
 
