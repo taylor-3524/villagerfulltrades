@@ -9,10 +9,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +23,11 @@ import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -138,10 +144,7 @@ public final class FullTradeManager {
 
     public static void buildFull(AbstractVillager entity, ServerLevel level) {
         VillagerVftData data = data(entity);
-        List<ExpandedTradeTemplate> pool = new ArrayList<>();
-        data.templatesById.clear();
-        int[] nextId = {1};
-        Set<TradeIdentity> seenListings = new HashSet<>();
+        List<ExpandedTradeTemplate> candidates = new ArrayList<>();
         if (entity instanceof Villager villager) {
             VillagerProfession profession = villager.getVillagerData().profession().value();
             for (int lvl = 1; lvl <= 5; lvl++) {
@@ -149,16 +152,16 @@ public final class FullTradeManager {
                 if (setKey == null) {
                     continue;
                 }
-                appendSet(entity, level, setKey, lvl, UNLOCK_COST_PER_LEVEL * lvl, pool, nextId, data, seenListings);
+                appendSet(entity, level, setKey, lvl, UNLOCK_COST_PER_LEVEL * lvl, candidates);
             }
         } else if (entity instanceof WanderingTrader) {
-            appendSet(entity, level, TradeSets.WANDERING_TRADER_BUYING, 1, 0, pool, nextId, data, seenListings);
-            appendSet(entity, level, TradeSets.WANDERING_TRADER_UNCOMMON, 1, 0, pool, nextId, data, seenListings);
-            appendSet(entity, level, TradeSets.WANDERING_TRADER_COMMON, 1, 0, pool, nextId, data, seenListings);
+            appendSet(entity, level, TradeSets.WANDERING_TRADER_BUYING, 1, 0, candidates);
+            appendSet(entity, level, TradeSets.WANDERING_TRADER_UNCOMMON, 1, 0, candidates);
+            appendSet(entity, level, TradeSets.WANDERING_TRADER_COMMON, 1, 0, candidates);
         }
-        data.fullTrades = pool;
+        data.fullTrades = dedupeCandidates(entity, level, candidates);
         data.templatesById = new HashMap<>();
-        for (ExpandedTradeTemplate template : pool) {
+        for (ExpandedTradeTemplate template : data.fullTrades) {
             data.templatesById.put(template.tradeId, template);
         }
         data.initialized = true;
@@ -171,10 +174,7 @@ public final class FullTradeManager {
             ResourceKey<TradeSet> setKey,
             int requiredLevel,
             int unlockCost,
-            List<ExpandedTradeTemplate> pool,
-            int[] nextId,
-            VillagerVftData data,
-            Set<TradeIdentity> seenListings
+            List<ExpandedTradeTemplate> pool
     ) {
         Optional<TradeSet> setOptional = level.registryAccess().lookupOrThrow(Registries.TRADE_SET).getOptional(setKey);
         if (setOptional.isEmpty()) {
@@ -194,12 +194,8 @@ public final class FullTradeManager {
                 if (probe == null && !result.worldStateRandom()) {
                     continue;
                 }
-                // 完全相同的产出+代价只展示一次：低等级组先处理，重复的高等级副本直接丢弃。
-                if (probe != null && !seenListings.add(TradeIdentity.of(probe))) {
-                    continue;
-                }
                 ExpandedTradeTemplate template = new ExpandedTradeTemplate(
-                        nextId[0]++,
+                        0,
                         requiredLevel,
                         unlockCost,
                         trade,
@@ -211,9 +207,103 @@ public final class FullTradeManager {
                         result.worldStateRandom()
                 );
                 pool.add(template);
-                data.templatesById.put(template.tradeId, template);
             }
         }
+    }
+
+    /** 去重期间的一个候选：模板加其探针求值出的实际报价。 */
+    private record Candidate(ExpandedTradeTemplate template, MerchantOffer probe) {
+    }
+
+    /**
+     * 对展开候选按玩家可见商品去重：
+     * - 产出相同且支付物种类相同的（原版价格数量每次开界面会随机波动，不算差异）只保留一个；
+     * - 同一附魔的多个等级副本只保留等级最高的那本（如锋利 II 与锋利 III 只留锋利 III）。
+     * 其余情况（如收购买卖卖出不同物品）视为不同商品，全部保留。
+     */
+    private static List<ExpandedTradeTemplate> dedupeCandidates(
+            AbstractVillager entity,
+            ServerLevel level,
+            List<ExpandedTradeTemplate> candidates
+    ) {
+        List<Candidate> kept = new ArrayList<>(candidates.size());
+        Map<TradeIdentity, Candidate> byListing = new LinkedHashMap<>();
+        Map<Holder<Enchantment>, Candidate> bestBooks = new HashMap<>();
+        for (ExpandedTradeTemplate template : candidates) {
+            var ctx = TradeEvaluator.createContext(level, entity);
+            MerchantOffer probe = TradeEvaluator.evaluate(template, ctx);
+            if (probe == null) {
+                continue;
+            }
+            Candidate candidate = new Candidate(template, probe);
+            // 附魔书：同一附魔只保留等级最高的一本，更高等级替换先前的保留项（无视解锁费与价格）。
+            Holder<Enchantment> bookEnchant = storedEnchantment(probe.getResult());
+            if (bookEnchant != null) {
+                Candidate previous = bestBooks.get(bookEnchant);
+                if (previous != null && enchantLevelOf(previous.probe.getResult(), bookEnchant) >= enchantLevelOf(probe.getResult(), bookEnchant)) {
+                    continue;
+                }
+                bestBooks.put(bookEnchant, candidate);
+                if (previous != null) {
+                    removeCandidate(byListing, kept, previous);
+                }
+            }
+            // 完全相同的商品副本：保留先出现的（更低等级组、更低解锁费），后到的直接丢弃。
+            TradeIdentity identity = TradeIdentity.of(probe);
+            if (byListing.containsKey(identity)) {
+                continue;
+            }
+            byListing.put(identity, candidate);
+            kept.add(candidate);
+        }
+        List<ExpandedTradeTemplate> out = new ArrayList<>(kept.size());
+        int tradeId = 1;
+        for (Candidate candidate : kept) {
+            ExpandedTradeTemplate template = candidate.template();
+            out.add(new ExpandedTradeTemplate(
+                    tradeId++,
+                    template.requiredLevel,
+                    template.unlockCostLevels,
+                    template.trade,
+                    template.tradeSetKey,
+                    template.tradeKey,
+                    template.variantKey,
+                    template.variantOrdinal,
+                    template.pins,
+                    template.worldStateRandom
+            ));
+        }
+        return out;
+    }
+
+    private static void removeCandidate(
+            Map<TradeIdentity, Candidate> byListing,
+            List<Candidate> kept,
+            Candidate candidate
+    ) {
+        byListing.values().removeIf(candidate::equals);
+        kept.remove(candidate);
+    }
+
+    /** 若产出是恰好带一种附魔的附魔书，返回该附魔；否则返回 null。 */
+    private static @Nullable Holder<Enchantment> storedEnchantment(ItemStack result) {
+        if (!result.is(Items.ENCHANTED_BOOK)) {
+            return null;
+        }
+        ItemEnchantments stored = result.get(DataComponents.STORED_ENCHANTMENTS);
+        if (stored == null || stored.keySet().size() != 1) {
+            return null;
+        }
+        return stored.keySet().iterator().next();
+    }
+
+    private static int enchantLevelOf(ItemStack result, Holder<Enchantment> enchantment) {
+        ItemEnchantments stored = result.get(DataComponents.STORED_ENCHANTMENTS);
+        if (stored == null) {
+            return -1;
+        }
+        Integer level = stored.getLevel(enchantment);
+        return level != null ? level : -1;
     }
 
     /**
@@ -517,15 +607,15 @@ public final class FullTradeManager {
     }
 
     /**
-     * Player-facing listing identity: identical output plus identical cost items means the same product
-     * (e.g. the same enchanted book offered by multiple level groups), which must be listed only once.
-     * Costs compare item and components but not count: counts are re-rolled per session by vanilla demand,
-     * and buy-only trades are already distinguished by their different sold items.
+     * Player-facing listing identity: identical output plus identical cost item kinds means the same
+     * product, which must be listed only once. Costs compare item type only — price counts are re-rolled
+     * per session by vanilla demand and do not make two listings different products. Sell trades are
+     * distinguished by their output (what the player receives), so a different output keeps them separate.
      */
-    private record TradeIdentity(ItemStack result, ItemStack costA, ItemStack costB) {
+    private record TradeIdentity(ItemStack result, Item costA, Item costB) {
         static TradeIdentity of(MerchantOffer offer) {
-            ItemStack costB = offer.getItemCostB().map(ItemCost::itemStack).orElse(ItemStack.EMPTY);
-            return new TradeIdentity(offer.getResult(), offer.getItemCostA().itemStack(), costB);
+            Item costB = offer.getItemCostB().map(cost -> cost.itemStack().getItem()).orElse(Items.AIR);
+            return new TradeIdentity(offer.getResult(), offer.getItemCostA().itemStack().getItem(), costB);
         }
 
         @Override
@@ -535,24 +625,13 @@ public final class FullTradeManager {
             }
             return obj instanceof TradeIdentity other
                     && ItemStack.matches(this.result, other.result)
-                    && sameCost(this.costA, other.costA)
-                    && sameCost(this.costB, other.costB);
+                    && this.costA == other.costA
+                    && this.costB == other.costB;
         }
 
         @Override
         public int hashCode() {
-            int hash = this.result.hashCode();
-            hash = hash * 31 + costHash(this.costA);
-            return hash * 31 + costHash(this.costB);
-        }
-
-        /** Costs ignore count in equals, so the hash must ignore count as well. */
-        private static int costHash(ItemStack stack) {
-            return stack.copyWithCount(1).hashCode();
-        }
-
-        private static boolean sameCost(ItemStack a, ItemStack b) {
-            return a.copyWithCount(1).equals(b.copyWithCount(1));
+            return Objects.hash(this.result, this.costA, this.costB);
         }
     }
 }
