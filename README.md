@@ -2,13 +2,13 @@
 
 > Minecraft Java Edition 26.3 · Fabric 双端模组
 
-让新生成的村民与流浪商人展示其全部交易，并把药箭、附魔书等随机物品展开为独立交易项；新生成村民的高等级商品需要玩家支付等级解锁。附带可搜索、可滚动的 9×5 自定义交易界面与持续购买。
+让所有可交易的村民与流浪商人展示其全部交易，并把药箭、附魔书等随机物品展开为独立交易项；村民的商品需要玩家支付等级解锁。附带可搜索、可滚动的 9×5 自定义交易界面与持续购买。
 
 **客户端与服务端必须同时安装本模组。**
 
 ---
 
-## 多版本兼容（26.x 1.8.1 / 其余 1.7.0）
+## 多版本兼容（Fabric 1.9.0 / Forge 1.7.0）
 
 ### 26.x 界面美化与交互优化（1.7.1）
 
@@ -21,10 +21,20 @@
 - **美术资源**：`assets/villagerfulltrades/textures/gui/vft_background.png` 与 `vft_widgets.png` 重新生成；主按钮为实心祖母绿，持续购买为浅金描边按钮，禁用态为浅灰。
 - **交互保留并优化**：4 个筛选图标（全部/可购买/待解锁/已售罄）、搜索放大镜与一键清空、`/` 或 `Ctrl+F` 聚焦搜索、方向键移动琥珀色光标、`PageUp/PageDown`、`Home/End`、`Enter/空格` 选择、`Shift+Enter` 批量填充、解锁弹窗淡入动画与点击音效。
 
+### 全量 FULL 模式（1.9.0）
+
+不再区分新村民与旧存档村民：**所有可交易的村民与流浪商人一律使用 FULL 模式**。
+
+- 安装模组前旧存档里已存在的村民/流浪商人，在实体加载或打开交易界面时自动升级为 FULL：丢弃原版随机交易列表，按职业与当前等级重建完整交易池（含全部展开变体与去重）。
+- 村民（无论新旧）统一执行 `5 × 商品等级` 玩家等级解锁；流浪商人按原规则全部免解锁。
+- 已经是 FULL 的实体保留原有使用次数、需求、价格修正与已解锁记录；旧版本写入的 LEGACY 标记（`VFTMode=2`）加载后自动转换为 FULL。
+- 26.1–26.3、1.21.11、1.21.1、1.21 完整功能档与全部 Fabric 核心兼容档同步生效；Forge 1.7.10–1.12.2 原本就对所有村民生效。
+- 无职业/傻子村民没有交易；获得职业后立即重建为 FULL 交易池。
+
 ### 26.x 解锁判定修复（1.8.1）
 
 - 修复新生成的无职业村民（含自然生成/繁殖的幼年村民）在保存重载后才就职（例如放置酿造台成为牧师）时被误判为 LEGACY、从而所有商品免解锁的问题。
-- 现在村民一进入世界就立即写入 FULL 标记（无职业时交易池为空，就职后重建），重载后不会丢失标记；只有安装模组前旧存档里已存在的实体才保持 LEGACY 免解锁。
+- 现在村民一进入世界就立即写入 FULL 标记（无职业时交易池为空，就职后重建），重载后不会丢失标记；1.9.0 起旧存档实体也统一升级为 FULL，不再有 LEGACY 免解锁。
 
 ### 26.x 箱子代付（1.8.0）
 
@@ -42,12 +52,12 @@
 
 | Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.3.jar` | 原始基线，数据驱动交易 |
-| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
-| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
-| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
-| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.1.jar` | 同上 |
-| 1.21 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
+| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.9.0-mc26.3.jar` | 原始基线，数据驱动交易 |
+| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.9.0-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
+| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.9.0-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
+| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
+| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.1.jar` | 同上 |
+| 1.21 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
 
 ### 核心兼容档（全量交易展开，使用原版交易界面）
 
@@ -55,24 +65,24 @@
 
 | Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.4.1 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.4.1.jar` | 数据驱动交易采样；需 Gradle 9.8 + Loom 1.19.7 构建 |
-| 26.4 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.4.jar` | 同上，声明 `~26.4` |
-| 1.21.10 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.10-core.jar` | 旧包名 `world.entity.npc`，1.21.5 系交易 API |
-| 1.21.8 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.8-core.jar` | 1.21.5 系源码适配 |
-| 1.21.7 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.7-core.jar` | 同上 |
-| 1.21.6 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.6-core.jar` | 同上 |
-| 1.21.5 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.5-core.jar` | ResourceKey 交易表、Holder 职业、Optional NBT |
-| 1.21.4 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.4-core.jar` | ItemCost + DataComponents |
-| 1.21.3 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.3-core.jar` | 同上 |
-| 1.20.6 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.6-core.jar` | ItemCost + DataComponents（Enchantment 取值） |
-| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.4-core.jar` | ItemStack 代价 + NBT 组件 |
-| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.1-core.jar` | ItemStack 代价 + NBT |
-| 1.20 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20-core.jar` | 由 1.20.1 源码适配编译 |
-| 1.19.4 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19.4-core.jar` | 旧 `Entity.level` 字段访问 |
-| 1.19.2 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19.2-core.jar` | 由 1.19.4 源码适配编译 |
-| 1.19 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19-core.jar` | 由 1.19.2 源码适配编译 |
-| 1.18.2 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.18.2-core.jar` | `java.util.Random`（无 RandomSource） |
-| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.7.0-mc1.16.5-core.jar` | Java 8 语法、无 ItemCost/DataComponents |
+| 26.4.1 | Fabric / Java 25 | `villagerfulltrades-1.9.0-mc26.4.1.jar` | 数据驱动交易采样；需 Gradle 9.8 + Loom 1.19.7 构建 |
+| 26.4 | Fabric / Java 25 | `villagerfulltrades-1.9.0-mc26.4.jar` | 同上，声明 `~26.4` |
+| 1.21.10 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.10-core.jar` | 旧包名 `world.entity.npc`，1.21.5 系交易 API |
+| 1.21.8 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.8-core.jar` | 1.21.5 系源码适配 |
+| 1.21.7 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.7-core.jar` | 同上 |
+| 1.21.6 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.6-core.jar` | 同上 |
+| 1.21.5 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.5-core.jar` | ResourceKey 交易表、Holder 职业、Optional NBT |
+| 1.21.4 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.4-core.jar` | ItemCost + DataComponents |
+| 1.21.3 | Fabric / Java 21 | `villagerfulltrades-1.9.0-mc1.21.3-core.jar` | 同上 |
+| 1.20.6 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.20.6-core.jar` | ItemCost + DataComponents（Enchantment 取值） |
+| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.20.4-core.jar` | ItemStack 代价 + NBT 组件 |
+| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.20.1-core.jar` | ItemStack 代价 + NBT |
+| 1.20 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.20-core.jar` | 由 1.20.1 源码适配编译 |
+| 1.19.4 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.19.4-core.jar` | 旧 `Entity.level` 字段访问 |
+| 1.19.2 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.19.2-core.jar` | 由 1.19.4 源码适配编译 |
+| 1.19 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.19-core.jar` | 由 1.19.2 源码适配编译 |
+| 1.18.2 | Fabric / Java 17 | `villagerfulltrades-1.9.0-mc1.18.2-core.jar` | `java.util.Random`（无 RandomSource） |
+| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.9.0-mc1.16.5-core.jar` | Java 8 语法、无 ItemCost/DataComponents |
 | 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.7.0-mc1.12.2-core.jar` | `MerchantTradeOffersEvent` 注入，按职业等级展开 |
 | 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.7.0-mc1.8.9-core.jar` | `EntityJoinWorldEvent` 时采样 `DEFAULT_TRADE_LIST_MAP` |
 | 1.8.8 | Forge 11.15.0 / Java 8 | `villagerfulltrades-1.7.0-mc1.8.8-core.jar` | 与 1.8.9 同源码；SRG 字段一致 |
@@ -80,7 +90,7 @@
 
 ### 说明与限制
 
-- **FULL/LEGACY**：Fabric 核心档保留新旧实体标记（旧存档已加载实体继续原版交易）；Forge 核心档（1.7.10–1.12.2）对所有村民生效；1.8.8/1.8.9 在实体进入世界时展开。
+- **全量 FULL**：1.9.0 起不再区分新旧实体，所有可交易的村民/流浪商人在 Fabric 与 Forge 版本中一律使用 FULL 全量展开，旧存档实体加载时自动重建交易池。
 - **客户端/服务端**：完整功能档为双端模组，两端必须安装同一版本 JAR；核心兼容档只改服务端交易逻辑，客户端可不安装（Fabric 版纯客户端无效）。
 - **26.1.1 / 26.1.2**：经核对 Fabric API 0.155.0+26.1.2 的 `game_versions` 明确包含 `26.1 / 26.1.1 / 26.1.2`，26.1 完整功能 JAR 已直接兼容，按“已兼容则跳过”未重复构建。
 - **1.8.2**（上一轮遗留）：遗留 ForgeGradle 1.2 工具链依赖已下线的 Mojang S3 下载地址，仍未产出；模块保留在 `versions/1.8.2`。它不在本轮新增清单中。
@@ -91,7 +101,7 @@
 ```
 src/                26.3 完整功能源码（根 Gradle 工程）
 versions/<mc版本>/  各版本独立 Gradle 工程（1.12.2/1.7.10 用 RFG 2.0.4；1.8.8/1.8.9 用 ForgeGradle 2.1）
-dist/               全部产物（26.1/26.2/26.3 为 1.8.1，其余为 1.7.0）
+dist/               Fabric 为 1.9.0，Forge 1.7.10–1.12.2 为 1.7.0
 build-all.sh        批量构建脚本
 ```
 
@@ -117,13 +127,13 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 
 ## 特性一览
 
-- **全量交易**：新生成的村民不再随机抽取交易子集，而是展示该职业全部等级（1–5 级）的全部交易；流浪商人同样展示其全部交易，且无需解锁。
+- **全量交易**：所有村民（包括安装模组前旧存档中的村民）不再随机抽取交易子集，而是展示该职业全部等级（1–5 级）的全部交易；流浪商人同样展示其全部交易，且无需解锁。
 - **通用展开**：制箭师列出所有可交易药水效果的药箭，图书管理员列出所有可出现的附魔书（每种附魔取最高可用等级），其他职业与流浪商人的随机物品交易也按同一规则展开；价格、数量、折扣等数值仍按原版逻辑随机。完全相同的商品（不同等级组展开出同一物品）只在列表中展示一次；同一附魔出现多个等级时只保留等级最高的一本（如锋利 II 与锋利 III 只留锋利 III）。
-- **等级解锁（平衡机制）**：新生成村民已到等级的商品需要玩家一次性支付 `5 × 商品等级` 的玩家等级解锁；不按总经验点折算，费用直接扣除。流浪商人与旧存档村民免解锁。
+- **等级解锁（平衡机制）**：所有村民已到等级的商品需要玩家一次性支付 `5 × 商品等级` 的玩家等级解锁；不按总经验点折算，费用直接扣除。流浪商人免解锁。
 - **自定义交易界面**：9 列 × 5 行交易列表，连续滚动条、搜索框、锁定标记与解锁确认框；右侧交易区含“支付”“获得”标题、2 个支付槽、1 个回报预览槽、村民当前等级与经验进度、经验文字，以及并列的“确认购买”“持续购买”按钮；购买失败提示显示在购买按钮上方；底部为玩家背包。
 - **持续购买**：点击“持续购买”按钮成交当前已放入的所有份数，产出自动进入背包，并自动从背包抽取下一轮支付物放入交易区；想买多次就多点几次，直到售罄、支付物不足或背包已满。
 - **售罄与补货**：售罄商品灰色显示、不可交易，悬停追加“已售罄”；每个展开变体的库存互相独立，补货后恢复。
-- **旧存档兼容**：安装模组前已存在的村民与流浪商人保持原版交易逻辑，只换用新界面，不展开、不按等级隐藏、不收费；新生成的实体才启用全量交易与等级解锁。
+- **旧存档统一升级**：1.9.0 起安装模组前已存在的村民与流浪商人在加载或打开交易界面时自动转为 FULL，丢弃原版随机交易，重建全量交易池并适用等级解锁。
 - **双端强制安装**：未安装本模组的客户端会在进入世界前被服务端拒绝；不提供关闭校验的开关。
 
 ---
@@ -159,7 +169,7 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 3. 点击已解锁的商品，会自动从背包放入“一份支付物”并选中该商品；对同一商品再次点击会继续从背包放入下一份支付物，“获得”框同步显示对应份数的产出预览。
 4. 点击“确认购买”按钮，或直接从“获得”框取出物品，都会一次性成交当前已放入的所有份数；成交后会重置交易区（清空支付槽与“获得”框并取消选中）。
 5. 想连续购买时，多次点击旁边的“持续购买”按钮：每次成交后会自动把下一轮支付物从背包放入交易区，等待下一次购买。
-6. 新生成村民带锁的高等级商品，点击后在确认框中支付对应等级即可永久解锁。
+6. 带锁商品点击后在确认框中支付对应等级即可永久解锁。
 
 ---
 
@@ -171,7 +181,7 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 - **搜索框**：按输出物品的中文名称与效果关键词（如附魔名、药水效果）过滤；支持空格分隔多个关键词（全部命中才显示），英文不区分大小写；**不支持拼音、首字母、模糊或纠错匹配**。
 - **右侧交易区**：顶部“支付”“获得”标题；2 个支付槽（左槽、右槽）、1 个回报预览槽；村民当前等级与经验进度（如“等级 3  经验 45/150”，满级显示“等级 5（已满级）”，流浪商人显示“流浪商人”）及经验进度条；选中交易的经验文字；购买失败提示（含交付物不足、未解锁等）显示在购买按钮上方；底部为并列的“确认购买”“持续购买”按钮。
 - **底部**：玩家背包与快捷栏。
-- **悬停提示**：产出名称、等级（旧存档交易不显示等级）、原版药水/药箭效果、未解锁提示、`支付：` 前缀的代价（如“支付：绿宝石 ×1 + 箭 ×5”）、经验文字；售罄时追加“已售罄”。
+- **悬停提示**：产出名称、等级、原版药水/药箭效果、未解锁提示、`支付：` 前缀的代价（如“支付：绿宝石 ×1 + 箭 ×5”）、经验文字；售罄时追加“已售罄”。
 
 ### 操作表
 
@@ -195,9 +205,9 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 
 ---
 
-## 新生成村民的等级解锁
+## 村民的等级解锁
 
-新生成的村民（FULL 实体）已到等级的商品默认带锁，玩家首次购买前需要支付自己的等级解锁。
+所有村民（FULL 实体，包括旧存档村民）已到等级的商品默认带锁，玩家首次购买前需要支付自己的等级解锁。
 
 | 商品等级 | 一次性支付（玩家等级） |
 |---|---|
@@ -215,7 +225,7 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 - **不能跳过**：未解锁商品无法直接选中交易、从回报槽取出、点击“确认购买”成交或点击“持续购买”；服务端会拒绝并提示“请先解锁该交易”。
 - **已售罄的带锁商品**：不允许付费解锁，点击只提示“该交易已售罄”。
 - **解锁费用**：直接消耗玩家等级，不会转给村民或流浪商人，也不属于交易经验。
-- **免解锁**：所有流浪商人（全部商品无锁、不扣等级）以及安装模组前旧存档中已存在的村民（不收费、无锁标记）。
+- **免解锁**：所有流浪商人（全部商品无锁、不扣等级）。
 
 ---
 
@@ -241,11 +251,11 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 
 ---
 
-## 旧存档兼容
+## 全量 FULL 与旧存档升级（1.9.0）
 
-- 安装模组前存档中已经存在的村民与流浪商人保持原版交易生成、升级与补货逻辑，不追溯展开、不按等级隐藏、**不收取等级解锁费、不显示锁标记**。
-- 这些旧实体打开交易时仍使用新的自定义界面，支持确认购买与持续购买（规则相同）。
-- 安装模组后新生成的村民、新就职的无职业村民以及新出现的流浪商人启用全量交易（生成或获得职业时立即登记为全量模式，重载存档不会退化为旧存档模式）；其中村民需要等级解锁，流浪商人免解锁。
+- 不再区分新旧存档：安装模组前已存在的村民与流浪商人加载后同样转为 FULL，按职业与当前等级重建全部交易。
+- 旧实体原有等级、经验、已解锁记录若存在则沿用；原版随机交易列表会被全量展开池替换。
+- 1.9.0 起所有可交易的村民和流浪商人一律使用 FULL：旧存档实体在加载/打开时重建全量交易池；村民需要等级解锁，流浪商人免解锁；无职业村民获得职业后立即重建。
 - 售罄、使用次数、需求与已付费解锁记录会随实体保存，重载后保留。
 - 没有把旧实体转换为全量模式的命令或开关。
 
@@ -279,16 +289,16 @@ cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 ## 常见问题
 
 **Q：为什么有些村民还是原版交易，没有全部展开？**  
-A：它们可能是安装模组前旧存档里已经存在的实体。旧实体保持原版交易逻辑，只换用新界面；安装模组后新生成的村民与流浪商人才启用全量交易。
+A：1.9.0 起不再区分新旧存档，所有可交易的村民与流浪商人都会展开全部交易；若看到原版少量交易，请确认使用的是 1.9.0 及以上版本且已重新加载实体。
 
-**Q：为什么新村民的商品带锁，点“确认购买”也买不了？**  
-A：新生成村民已达到等级的商品需要先付费解锁。点击带锁商品，在确认框中支付对应等级（商品等级 × 5）后即可永久解锁；未解锁的商品不能直接确认购买或持续购买。
+**Q：为什么村民的商品带锁，点“确认购买”也买不了？**  
+A：所有村民已达到等级的商品都需要先付费解锁。点击带锁商品，在确认框中支付对应等级（商品等级 × 5）后即可永久解锁；未解锁的商品不能直接确认购买或持续购买。
 
 **Q：解锁后每次购买还要再付等级吗？**  
 A：不需要。解锁是一次性的，之后购买只付原版物品代价。补货、升级、重开界面、重载存档都不会重置；但换另一件商品、换另一个村民或换玩家购买需要重新支付。
 
 **Q：流浪商人和旧存档里的村民也要付等级解锁吗？**  
-A：不用。流浪商人全部免解锁；安装模组前已存在的村民也免解锁、无锁标记。
+A：流浪商人全部免解锁；旧存档村民在 1.9.0 起同样升级为 FULL，需要按 5 × 商品等级解锁。
 
 **Q：附魔书、药水可以连续购买吗？**  
 A：可以。它们堆叠上限为 1（不可堆叠），每次最多成交 1 份；点击“持续购买”成交 1 份后会自动从背包补入下一份支付物，想买多次就多点几次。

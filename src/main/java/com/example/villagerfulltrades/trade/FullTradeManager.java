@@ -77,7 +77,7 @@ public final class FullTradeManager {
 
     private static void initializeFresh(AbstractVillager entity, ServerLevel level) {
         VillagerVftData data = data(entity);
-        if (data.mode != VillagerVftData.MODE_UNMARKED || data.loadedFromDisk) {
+        if (data.mode != VillagerVftData.MODE_UNMARKED) {
             return;
         }
         if (!(entity instanceof Villager) && !(entity instanceof WanderingTrader)) {
@@ -99,9 +99,6 @@ public final class FullTradeManager {
      */
     public static boolean handleUpdateTrades(AbstractVillager entity, ServerLevel level) {
         VillagerVftData data = data(entity);
-        if (data.mode == VillagerVftData.MODE_LEGACY) {
-            return false;
-        }
         if (data.mode == VillagerVftData.MODE_FULL) {
             if (!data.initialized || data.fullTrades == null) {
                 buildFull(entity, level);
@@ -110,11 +107,7 @@ public final class FullTradeManager {
             }
             return true;
         }
-        if (data.loadedFromDisk) {
-            data.mode = VillagerVftData.MODE_LEGACY;
-            return false;
-        }
-        // Freshly spawned entity (including jobless villagers waiting for a job site): mark FULL right away.
+        // All tradable villagers use FULL, regardless of when the entity was created.
         data.mode = VillagerVftData.MODE_FULL;
         buildFull(entity, level);
         return true;
@@ -394,7 +387,11 @@ public final class FullTradeManager {
     public static void prepareForOpen(AbstractVillager entity, ServerLevel level) {
         VillagerVftData data = data(entity);
         if (!data.isFull()) {
-            return;
+            // Every tradable villager uses FULL, including entities from worlds created before the mod.
+            data.mode = VillagerVftData.MODE_FULL;
+            data.resetFullState();
+            data.legacyTradeIds.clear();
+            ((VftVillagerAccess) entity).vftSetOffersRaw(null);
         }
         if (!data.initialized || data.fullTrades == null) {
             buildFull(entity, level);
@@ -482,10 +479,7 @@ public final class FullTradeManager {
 
     public static void onLoaded(AbstractVillager entity, ValueInput input) {
         VillagerVftData data = data(entity);
-        int mode = input.getIntOr("VFTMode", 0);
-        data.mode = (mode == VillagerVftData.MODE_FULL || mode == VillagerVftData.MODE_LEGACY) ? mode : VillagerVftData.MODE_UNMARKED;
-        // Only NBT loads that come from real disk/chunk loading count as "old save" entities.
-        // Runtime NBT loads (/summon, structure templates) are freshly generated entities.
+        int savedMode = input.getIntOr("VFTMode", 0);
         data.loadedFromDisk = VftLoadContext.isLoadingFromDisk();
         data.initialized = false;
         data.batchInProgress = false;
@@ -495,12 +489,14 @@ public final class FullTradeManager {
         data.unlocks.clear();
         data.legacyTradeIds.clear();
         data.nextLegacyTradeId = 1;
-        if (data.mode == VillagerVftData.MODE_FULL) {
+        if (savedMode == VillagerVftData.MODE_FULL) {
             readStates(input, data);
             readUnlocks(input, data);
-            // Discard the vanilla Offers blob; the visible offers are rebuilt deterministically.
-            ((VftVillagerAccess) entity).vftSetOffersRaw(null);
         }
+        // Old-save and legacy entities are upgraded to FULL as well: existing FULL states/unlocks are kept,
+        // vanilla offers are discarded and the full pool is rebuilt when the entity next needs offers.
+        data.mode = VillagerVftData.MODE_FULL;
+        ((VftVillagerAccess) entity).vftSetOffersRaw(null);
     }
 
     private static void readStates(ValueInput input, VillagerVftData data) {

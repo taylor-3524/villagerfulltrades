@@ -71,74 +71,53 @@ public final class FullTradeCore {
     // ------------------------------------------------------------------
 
     public static void onEntityLoad(AbstractVillager entity, ServerLevel level) {
-        VillagerVftData data = data(entity);
-        if (data.mode != VillagerVftData.MODE_UNMARKED || data.loadedFromDisk) {
-            return;
-        }
-        if (entity instanceof Villager villager && isUnemployed(villager)) {
-            return;
-        }
         if (!(entity instanceof Villager) && !(entity instanceof WanderingTrader)) {
             return;
         }
+        VillagerVftData data = data(entity);
         data.mode = VillagerVftData.MODE_FULL;
-        rebuild(entity);
+        data.loadedFromDisk = false;
+        if (!data.initialized) {
+            rebuild(entity);
+        }
     }
+
 
     public static boolean handleUpdateTrades(AbstractVillager entity) {
         VillagerVftData data = data(entity);
-        if (data.mode == VillagerVftData.MODE_LEGACY) {
-            return false;
-        }
-        if (data.mode == VillagerVftData.MODE_FULL) {
-            int level = currentLevel(entity);
-            if (!data.initialized || data.builtLevel < level) {
-                if (data.pool == null) {
-                    data.pool = buildPool(entity);
-                }
-                inject(entity, data, data.builtLevel, level);
-                data.builtLevel = level;
-                data.initialized = true;
-            }
-            return true;
-        }
-        if (data.loadedFromDisk) {
-            data.mode = VillagerVftData.MODE_LEGACY;
-            return false;
-        }
-        if (entity instanceof Villager villager && isUnemployed(villager)) {
-            return true;
-        }
         data.mode = VillagerVftData.MODE_FULL;
-        rebuild(entity);
+        int level = currentLevel(entity);
+        if (!data.initialized || data.builtLevel < level) {
+            if (data.pool == null || !data.initialized) {
+                data.pool = buildPool(entity);
+            }
+            inject(entity, data, data.initialized ? data.builtLevel : 0, level);
+            data.builtLevel = level;
+            data.initialized = true;
+        }
         return true;
     }
+
 
     public static void onProfessionChanged(Villager villager) {
         VillagerVftData data = data(villager);
         data.reset();
-        ((VftVillagerAccess) villager).vftSetOffers(new MerchantOffers());
-        if (isUnemployed(villager)) {
-            if (data.mode == VillagerVftData.MODE_FULL) {
-                data.mode = VillagerVftData.MODE_UNMARKED;
-            }
-            return;
-        }
-        if (data.mode == VillagerVftData.MODE_LEGACY) {
-            return;
-        }
         data.mode = VillagerVftData.MODE_FULL;
+        ((VftVillagerAccess) villager).vftSetOffers(new MerchantOffers());
         rebuild(villager);
     }
+
 
     private static void rebuild(AbstractVillager entity) {
         VillagerVftData data = data(entity);
         data.pool = buildPool(entity);
         int level = currentLevel(entity);
+        ((VftVillagerAccess) entity).vftSetOffers(new MerchantOffers());
         inject(entity, data, 0, level);
         data.builtLevel = level;
         data.initialized = true;
     }
+
 
     private static void inject(AbstractVillager entity, VillagerVftData data, int oldLevel, int newLevel) {
         VftVillagerAccess access = (VftVillagerAccess) entity;
@@ -178,20 +157,12 @@ public final class FullTradeCore {
 
     public static void onLoaded(AbstractVillager entity, CompoundTag input) {
         VillagerVftData data = data(entity);
-        int mode = input.getInt("VFTMode");
-        data.mode = (mode == VillagerVftData.MODE_FULL || mode == VillagerVftData.MODE_LEGACY)
-                ? mode : VillagerVftData.MODE_UNMARKED;
         data.loadedFromDisk = true;
+        data.mode = VillagerVftData.MODE_FULL;
         data.reset();
-        if (data.mode == VillagerVftData.MODE_FULL) {
-            MerchantOffers offers = ((VftVillagerAccess) entity).vftGetOffers();
-            if (offers != null && !offers.isEmpty()) {
-                // Vanilla restored our expanded offers; keep them and only append newly reached tiers on level-up.
-                data.initialized = true;
-                data.builtLevel = currentLevel(entity);
-            }
-        }
+        ((VftVillagerAccess) entity).vftSetOffers(new MerchantOffers());
     }
+
 
     // ------------------------------------------------------------------
     // Sampling pool
