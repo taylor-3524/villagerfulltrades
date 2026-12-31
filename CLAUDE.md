@@ -1,6 +1,6 @@
 # Villager Full Trades — 项目指令
 
-Minecraft Java 26.3 Fabric 双端模组，包名 `com.example.villagerfulltrades`。
+Minecraft Java 多版本模组（26.1–26.3、1.21.11、1.21.1 为完整功能；1.16.5–1.20.4 / 1.12.2 / 1.8.9 为核心兼容；1.8.2 待完成），包名 `com.example.villagerfulltrades`。
 
 ## 必读规格
 - 完整需求与实现约定：@villagerfulltrades-prompt.md
@@ -9,7 +9,7 @@ Minecraft Java 26.3 Fabric 双端模组，包名 `com.example.villagerfulltrades
 ## 构建环境
 - Gradle wrapper 9.7.1，JDK 25，无 mappings 的 `net.fabricmc.fabric-loom`
 - 构建：`./gradlew clean build`
-- 主产物：`build/libs/villagerfulltrades-1.0.0.jar`
+- 主产物：`build/libs/villagerfulltrades-1.5.0.jar`，全版本产物在 `dist/`（`./build-all.sh`）
 - jdk25: F:\soft\unzip\jdk25\jdk-25.0.5.1+2\bin
 
 ## 不可改变的玩家可见规则
@@ -25,3 +25,8 @@ Minecraft Java 26.3 Fabric 双端模组，包名 `com.example.villagerfulltrades
 - 不要提交 API Key、Token 或 `.ccgui/`
 - 开发及修改完成后自动 git add, commit, push
 - 按照业界通用规则在修改时自动修改版本号
+## 多版本模块
+- `versions/<mc版本>/` 为独立 Gradle 工程；26.3 根工程保持完整功能。
+- 1.21.11/1.21.1 完整功能：硬编码交易采样展开 + 同一套自定义界面/协议。
+- 1.20.4/1.20.1/1.16.5（Fabric）与 1.12.2/1.8.9（Forge）为核心兼容档：仅全量交易展开，使用原版界面，详见 README。
+- 1.8.2 模块待完成（ForgeGradle 1.2 旧下载地址失效）。

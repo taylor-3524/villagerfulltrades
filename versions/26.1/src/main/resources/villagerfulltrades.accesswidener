@@ -1,0 +1,6 @@
+accessWidener v2 official
+
+accessible field net/minecraft/world/entity/npc/villager/AbstractVillager offers Lnet/minecraft/world/item/trading/MerchantOffers;
+accessible method net/minecraft/world/entity/npc/villager/AbstractVillager updateTrades (Lnet/minecraft/server/level/ServerLevel;)V
+accessible method net/minecraft/world/entity/npc/villager/Villager updateTrades (Lnet/minecraft/server/level/ServerLevel;)V
+accessible field net/minecraft/world/entity/player/Player containerMenu Lnet/minecraft/world/inventory/AbstractContainerMenu;

@@ -8,6 +8,68 @@
 
 ---
 
+## 多版本兼容（1.5.0）
+
+自 1.5.0 起，仓库按 Minecraft 版本拆分为独立构建模块，产物统一放在 `dist/`。不同年代的游戏 API 差异极大，兼容分为三档：
+
+| Minecraft | 加载器 / Java | 产物 | 兼容级别 |
+|---|---|---|---|
+| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.3.jar` | 完整功能：数据驱动全量展开、9×5 自定义界面、搜索、等级解锁、持续购买、强制握手 |
+| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.2.jar` | 完整功能（数据驱动交易，采样式全量展开） |
+| 26.1 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.1.jar` | 完整功能（数据驱动交易，采样式全量展开） |
+| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.5.0-mc1.21.11.jar` | 完整功能（硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面） |
+| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.5.0-mc1.21.1.jar` | 完整功能（硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面） |
+| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.5.0-mc1.20.4-core.jar` | 核心兼容：全量交易（原版交易界面） |
+| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.5.0-mc1.20.1-core.jar` | 核心兼容：全量交易（原版交易界面） |
+| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.5.0-mc1.16.5-core.jar` | 核心兼容：全量交易（原版交易界面） |
+| 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.5.0-mc1.12.2-core.jar` | 核心兼容：全量交易（原版交易界面，Forge 事件注入） |
+| 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.5.0-mc1.8.9-core.jar` | 核心兼容：全量交易（原版交易界面，实体入世界时注入） |
+| 1.8.2 | Forge 1.8 / Java 8 | 暂未产出 | 遗留 ForgeGradle 1.2 工具链依赖已下线的 Mojang S3 下载地址，构建模块保留在 `versions/1.8.2` 作为待完成项 |
+
+### 各档说明
+
+- **完整功能档（26.1–26.3、1.21.11、1.21.1）**：保留原有全部玩家可见规则——FULL/LEGACY 判定与持久化、批量去重（相同产出+支付物种类只列一次、同附魔只留最高等级）、新生成村民 5×等级解锁、9×5 自定义交易界面、搜索、持续购买、强制双端握手与分块同步。26.x 直接基于数据驱动 `VillagerTrade`；1.21.11/1.21.1 没有数据驱动交易，改为对 `VillagerTrades.ItemListing` 做确定性采样来穷举随机身份（附魔书、药箭、染色护甲、迷之炖菜、附魔装备等），其余逻辑复用同一套协议、菜单与界面。
+- **核心兼容档（1.16.5–1.20.4 Fabric、1.12.2/1.8.9 Forge）**：服务端对每个职业等级（流浪商人则全部）的硬编码交易条目做同样的采样/展开与去重，并把全部变体注入原版交易列表；玩家使用原版交易界面浏览与购买。此档不包含自定义 9×5 界面、等级解锁、持续购买与强制握手。Fabric 版本保留 FULL/LEGACY 标记（旧存档加载的实体继续原版交易），Forge 版本对所有村民生效。
+- **客户端/服务端**：完整功能档为双端模组，两端必须安装同一版本 JAR；核心兼容档只改服务端交易逻辑，客户端可不安装（Fabric 版在纯客户端环境不会生效交易改动）。
+
+### 目录结构
+
+```
+src/                         26.3 完整功能源码（根 Gradle 工程）
+versions/26.1/               26.1 模块（独立 Gradle 工程）
+versions/26.2/               26.2 模块
+versions/1.21.11/            1.21.11 完整功能模块
+versions/1.21.1/             1.21.1 完整功能模块
+versions/1.20.4/             1.20.4 核心兼容模块
+versions/1.20.1/             1.20.1 核心兼容模块
+versions/1.16.5/             1.16.5 核心兼容模块（Java 8）
+versions/1.12.2/             1.12.2 Forge 核心兼容模块（RetroFuturaGradle 2.0.4）
+versions/1.8.9/              1.8.9 Forge 核心兼容模块（ForgeGradle 2.1 + Gradle 4.10.3 + JDK 8）
+versions/1.8.2/              1.8.2 Forge 模块（未完成构建）
+dist/                        已构建产物
+build-all.sh                 批量构建脚本
+```
+
+### 构建
+
+```bash
+# 26.3（根工程，JDK 25）
+./gradlew clean build
+
+# 26.1 / 26.2 / 1.21.11 / 1.21.1 / 1.20.4 / 1.20.1 / 1.16.5（各模块内执行，需要 JDK 25 运行 Gradle）
+cd versions/1.21.11 && ./gradlew clean build
+
+# 1.12.2（RFG 2.0.4 需要 JDK 25 运行 Gradle，编译工具链为 JDK 8）
+cd versions/1.12.2 && ./gradlew clean compileJava reobfJar
+
+# 1.8.9（需要 Gradle 4.10.3 + JDK 8）
+cd versions/1.8.9 && gradle clean build
+```
+
+也可直接运行 `./build-all.sh`（按本机环境变量 `VFT_JDK25`、`VFT_JDK8`、`VFT_GRADLE4` 定位工具链）。
+
+---
+
 ## 特性一览
 
 - **全量交易**：新生成的村民不再随机抽取交易子集，而是展示该职业全部等级（1–5 级）的全部交易；流浪商人同样展示其全部交易，且无需解锁。

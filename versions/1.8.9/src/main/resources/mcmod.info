@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "villagerfulltrades",
+    "name": "Villager Full Trades",
+    "description": "Core full-trade compatibility build for Minecraft 1.8.9 (Forge). Villagers expose every trade variant of every career level.",
+    "version": "${version}",
+    "mcversion": "1.8.9",
+    "authorList": ["Villager Full Trades"],
+    "type": "code"
+  }
+]

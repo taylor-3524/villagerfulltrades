@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "villagerfulltrades",
+  "version": "${version}",
+  "name": "Villager Full Trades",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.villagerfulltrades.VillagerFullTrades"],
+    "client": ["com.example.villagerfulltrades.client.VillagerFullTradesClient"]
+  },
+  "mixins": [
+    "villagerfulltrades.mixins.json",
+    {
+      "config": "villagerfulltrades.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

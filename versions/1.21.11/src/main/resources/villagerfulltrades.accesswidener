@@ -1,0 +1,36 @@
+accessWidener v2 named
+
+# VillagerTrade definition fields used by the generic variant evaluator
+accessible field net/minecraft/world/item/trading/VillagerTrade wants Lnet/minecraft/world/item/trading/TradeCost;
+accessible field net/minecraft/world/item/trading/VillagerTrade additionalWants Ljava/util/Optional;
+accessible field net/minecraft/world/item/trading/VillagerTrade gives Lnet/minecraft/world/item/ItemStackTemplate;
+accessible field net/minecraft/world/item/trading/VillagerTrade maxUses Lnet/minecraft/core/Holder;
+accessible field net/minecraft/world/item/trading/VillagerTrade xp Lnet/minecraft/core/Holder;
+accessible field net/minecraft/world/item/trading/VillagerTrade reputationDiscount Lnet/minecraft/core/Holder;
+accessible field net/minecraft/world/item/trading/VillagerTrade merchantPredicate Ljava/util/Optional;
+accessible field net/minecraft/world/item/trading/VillagerTrade givenItemModifier Ljava/util/Optional;
+accessible field net/minecraft/world/item/trading/VillagerTrade doubleTradePriceEnchantments Ljava/util/Optional;
+
+# Loot function internals used to walk the modifier chain and pin identity
+accessible field net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction condition Ljava/util/Optional;
+accessible method net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction run (Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/ItemStack;
+accessible field net/minecraft/world/level/storage/loot/functions/SequenceFunction functions Lnet/minecraft/core/HolderSet;
+accessible field net/minecraft/world/level/storage/loot/functions/FilteredFunction filter Lnet/minecraft/advancements/predicates/ItemPredicate;
+accessible field net/minecraft/world/level/storage/loot/functions/FilteredFunction onPass Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/functions/FilteredFunction onFail Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantWithLevelsFunction levels Lnet/minecraft/core/Holder;
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantWithLevelsFunction options Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantWithLevelsFunction includeAdditionalCostComponent Z
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantRandomlyFunction options Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantRandomlyFunction onlyCompatible Z
+accessible field net/minecraft/world/level/storage/loot/functions/EnchantRandomlyFunction includeAdditionalCostComponent Z
+accessible field net/minecraft/world/level/storage/loot/functions/SetRandomPotionFunction options Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/functions/SetRandomDyesFunction numberOfDyes Lnet/minecraft/core/Holder;
+accessible field net/minecraft/world/level/storage/loot/functions/SetStewEffectFunction effects Ljava/util/List;
+accessible class net/minecraft/world/level/storage/loot/functions/SetStewEffectFunction$EffectEntry
+
+# Entity hooks used by the server trade service
+accessible field net/minecraft/world/entity/npc/villager/AbstractVillager offers Lnet/minecraft/world/item/trading/MerchantOffers;
+accessible method net/minecraft/world/entity/npc/villager/AbstractVillager updateTrades (Lnet/minecraft/server/level/ServerLevel;)V
+accessible method net/minecraft/world/entity/npc/villager/Villager updateTrades (Lnet/minecraft/server/level/ServerLevel;)V
+accessible field net/minecraft/world/entity/player/Player containerMenu Lnet/minecraft/world/inventory/AbstractContainerMenu;
