@@ -11,7 +11,8 @@
     "MerchantOfferMixin",
     "ServerPlayerMixin",
     "VillagerMixin",
-    "WanderingTraderMixin"
+    "WanderingTraderMixin",
+    "CompoundContainerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

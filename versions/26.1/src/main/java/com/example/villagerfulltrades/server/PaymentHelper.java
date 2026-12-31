@@ -3,6 +3,8 @@ package com.example.villagerfulltrades.server;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -96,6 +98,22 @@ public final class PaymentHelper {
                 }
             }
         }
+        if (player instanceof ServerPlayer serverPlayer) {
+            for (Container container : OpenedContainerTracker.containersFor(serverPlayer)) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    ItemStack stack = container.getItem(i);
+                    if (stack.isEmpty()) {
+                        continue;
+                    }
+                    if (costA.test(stack)) {
+                        haveA += stack.getCount();
+                    }
+                    if (costBOpt.isPresent() && costBOpt.get().test(stack)) {
+                        haveB += stack.getCount();
+                    }
+                }
+            }
+        }
         return haveA >= needA && (costBOpt.isEmpty() || haveB >= needB);
     }
 
@@ -148,6 +166,9 @@ public final class PaymentHelper {
 
     /** Normal click: move exactly one payment set into the standard slots. */
     public static boolean fillSingle(Player player, SimpleContainer tc, MerchantOffer offer) {
+        if (!hasEnoughForSet(player, offer, ItemStack.EMPTY, ItemStack.EMPTY)) {
+            return false;
+        }
         int[] assign = standardSlotAssignment(offer);
         ItemCost costA = offer.getItemCostA();
         int needA = offer.getCostA().getCount();
@@ -172,6 +193,9 @@ public final class PaymentHelper {
 
     /** Shift click: fill both standard slots with as many sets as possible, up to maxSets sets and each slot's stack limit. */
     public static boolean fillShiftMax(Player player, SimpleContainer tc, MerchantOffer offer, int maxSets) {
+        if (!hasEnoughForSet(player, offer, ItemStack.EMPTY, ItemStack.EMPTY)) {
+            return false;
+        }
         int cappedSets = Math.max(0, maxSets);
         int[] assign = standardSlotAssignment(offer);
         ItemCost costA = offer.getItemCostA();
@@ -228,6 +252,9 @@ public final class PaymentHelper {
             if (curB.getCount() + needB > slotCap(costB)) {
                 return false;
             }
+        }
+        if (!hasEnoughForSet(player, offer, curA, curB)) {
+            return false;
         }
         ItemStack addA = takeFromInventory(player, costA, curA, needA);
         if (addA.getCount() < needA) {
@@ -467,7 +494,104 @@ public final class PaymentHelper {
                 remaining -= move;
             }
         }
+        if (remaining > 0 && player instanceof ServerPlayer serverPlayer) {
+            out = takeFromContainers(serverPlayer, cost, existing, out, remaining);
+        }
         return out;
+    }
+
+    /**
+     * Fallback payment source: extracts matching items from storage containers this player has opened
+     * (newest first), skipping unloaded/removed containers. Player inventory is always consumed first.
+     */
+    private static ItemStack takeFromContainers(ServerPlayer player, ItemCost cost, ItemStack existing, ItemStack out, int remaining) {
+        ItemStack result = out;
+        for (Container container : OpenedContainerTracker.containersFor(player)) {
+            if (remaining <= 0) {
+                break;
+            }
+            int size = container.getContainerSize();
+            for (int i = 0; i < size && remaining > 0; i++) {
+                ItemStack stack = container.getItem(i);
+                if (stack.isEmpty() || !cost.test(stack)) {
+                    continue;
+                }
+                ItemStack template = !existing.isEmpty() ? existing : result;
+                if (!template.isEmpty() && !ItemStack.isSameItemSameComponents(template, stack)) {
+                    continue;
+                }
+                int move = Math.min(remaining, stack.getCount());
+                ItemStack removed = container.removeItem(i, move);
+                if (removed.isEmpty()) {
+                    continue;
+                }
+                if (result.isEmpty()) {
+                    result = removed.copy();
+                } else {
+                    result.grow(removed.getCount());
+                }
+                container.setChanged();
+                remaining -= removed.getCount();
+            }
+        }
+        return result;
+    }
+
+    /** True when the player inventory plus opened containers can supply a full extra payment set. */
+    private static boolean hasEnoughForSet(Player player, MerchantOffer offer, ItemStack existingA, ItemStack existingB) {
+        ItemCost costA = offer.getItemCostA();
+        int needA = offer.getCostA().getCount();
+        if (needA > 0 && countAvailable(player, costA, existingA) < needA) {
+            return false;
+        }
+        Optional<ItemCost> costBOpt = offer.getItemCostB();
+        if (costBOpt.isPresent()) {
+            int needB = costBOpt.get().count();
+            if (needB > 0 && countAvailable(player, costBOpt.get(), existingB) < needB) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Counts usable items for a cost with the same component-consistent template selection as takeFromInventory. */
+    private static int countAvailable(Player player, ItemCost cost, ItemStack existing) {
+        ItemStack template = existing.isEmpty() ? ItemStack.EMPTY : existing;
+        int total = 0;
+        Inventory inv = player.getInventory();
+        for (int pass = 0; pass < 2; pass++) {
+            int start = pass == 0 ? 9 : 0;
+            int end = pass == 0 ? 36 : 9;
+            for (int i = start; i < end; i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.isEmpty() || !cost.test(stack)) {
+                    continue;
+                }
+                if (template.isEmpty()) {
+                    template = stack.copyWithCount(1);
+                }
+                if (ItemStack.isSameItemSameComponents(template, stack)) {
+                    total += stack.getCount();
+                }
+            }
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            for (Container container : OpenedContainerTracker.containersFor(serverPlayer)) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    ItemStack stack = container.getItem(i);
+                    if (stack.isEmpty() || !cost.test(stack)) {
+                        continue;
+                    }
+                    if (template.isEmpty()) {
+                        template = stack.copyWithCount(1);
+                    }
+                    if (ItemStack.isSameItemSameComponents(template, stack)) {
+                        total += stack.getCount();
+                    }
+                }
+            }
+        }
+        return total;
     }
 
     public static boolean consumePayment(MerchantOffer offer, SimpleContainer tc) {
