@@ -35,23 +35,23 @@ public final class VftLayout {
     public static final int SCROLL_W = 8;
     public static final int SCROLL_H = LIST_H;
 
-    public static final int SLOT_TITLE_Y = 16;
+    public static final int SLOT_TITLE_Y = 10;
     public static final int PAY1_X = 206;
     public static final int PAY2_X = 232;
     public static final int RESULT_X = 294;
-    public static final int SLOT_Y = 30;
+    public static final int SLOT_Y = 22;
     public static final int ARROW_X = 270;
-    public static final int ARROW_Y = 34;
+    public static final int ARROW_Y = 26;
 
-    public static final int XP_TEXT_Y = 50;
-    public static final int PROGRESS_TEXT_Y = 59;
+    public static final int XP_TEXT_Y = 70;
+    public static final int PROGRESS_TEXT_Y = 49;
     public static final int PROMPT_X = 194;
-    public static final int PROMPT_Y = 68;
+    public static final int PROMPT_Y = 80;
     public static final int PROMPT_W = 140;
-    public static final int PROMPT_H = 25;
+    public static final int PROMPT_H = 19;
 
     public static final int TRADE_BTN_X = 196;
-    public static final int TRADE_BTN_Y = 94;
+    public static final int TRADE_BTN_Y = 102;
     public static final int TRADE_BTN_W = 66;
     public static final int TRADE_BTN_H = 18;
     public static final int BATCH_BTN_X = 266;

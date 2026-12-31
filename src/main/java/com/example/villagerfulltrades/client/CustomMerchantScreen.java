@@ -99,23 +99,24 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private static final int CHIP_H = 12;
     private static final int CHIP_GAP = 2;
 
-    private static final int PANEL_BORDER = 0xFFC9A54A;
-    private static final int PANEL_TOP = 0xFF1E5247;
-    private static final int PANEL_BOTTOM = 0xFF0F2D27;
-    private static final int PANEL_BEVEL_LIGHT = 0x44FFFFFF;
-    private static final int PANEL_BEVEL_DARK = 0x33000000;
-    private static final int PANEL_SHADOW = 0x66000000;
-    private static final int TEXT_DARK = 0xFFF3EAD3;
-    private static final int TEXT_GOLD = 0xFFF2D488;
-    private static final int TEXT_RED = 0xFFFF8E84;
-    private static final int TEXT_GRAY = 0xFFA9C7BC;
-    private static final int TEXT_GREEN = 0xFF8BE28B;
-    private static final int TEXT_DISABLED = 0xFF93A8A0;
-    private static final int AVAILABLE_TINT = 0x2E38B54A;
-    private static final int SELECTED_TINT = 0x26FFD24D;
-    private static final int LOCK_MASK = 0x99AEB8B4;
-    private static final int SOLD_OUT_MASK = 0xB0101816;
-    private static final int XP_BAR_Y = 116;
+    private static final int PANEL_BORDER = 0xFFC9C1B2;
+    private static final int PANEL_TOP = 0xFFFDFCF8;
+    private static final int PANEL_BOTTOM = 0xFFF2EEE4;
+    private static final int PANEL_BEVEL_LIGHT = 0x66FFFFFF;
+    private static final int PANEL_BEVEL_DARK = 0x22000000;
+    private static final int PANEL_SHADOW = 0x55000000;
+    private static final int TEXT_DARK = 0xFF3B3A36;
+    private static final int TEXT_GOLD = 0xFF1F6F58;
+    private static final int TEXT_RED = 0xFFB84A3E;
+    private static final int TEXT_GRAY = 0xFF7A766D;
+    private static final int TEXT_GREEN = 0xFF2E8B57;
+    private static final int TEXT_DISABLED = 0xFF9AA39E;
+    private static final int TEXT_BATCH = 0xFF6B4E12;
+    private static final int AVAILABLE_TINT = 0x1A2E8B6E;
+    private static final int SELECTED_TINT = 0x1F2E8B6E;
+    private static final int LOCK_MASK = 0x88E3DED2;
+    private static final int SOLD_OUT_MASK = 0x99CFC9BD;
+    private static final int XP_BAR_Y = 60;
     private static final int XP_BAR_W = 102;
     private static final int XP_BAR_H = 5;
     private static final int DIALOG_W = 220;
@@ -161,8 +162,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         box.setHint(Component.literal("搜索商品…"));
         box.setMaxLength(64);
         box.setBordered(false);
-        box.setTextColor(0xFFEAF7F0);
-        box.setTextColorUneditable(0xFFEAF7F0);
+        box.setTextColor(0xFF3B3A36);
+        box.setTextColorUneditable(0xFF7A766D);
         box.setValue(sync.query());
         box.setResponder(text -> {
             ClientTradeSync.INSTANCE.setQuery(text);
@@ -679,6 +680,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         this.renderList(graphics, localX, localY);
         this.renderTradeSlots(graphics, localX, localY);
         this.renderRightPanel(graphics);
+        this.renderInventoryLabel(graphics);
         graphics.pose().popMatrix();
 
         if (this.searchBox != null) {
@@ -731,10 +733,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         if (!sync.query().isEmpty()) {
             boolean hovered = inRect(localMouseX, localMouseY, SEARCH_CLEAR_X - 3, SEARCH_CLEAR_Y - 3, 13, 13);
             if (hovered) {
-                graphics.fill(SEARCH_CLEAR_X - 2, SEARCH_CLEAR_Y - 2, SEARCH_CLEAR_X + 9, SEARCH_CLEAR_Y - 1, 0x44FFFFFF);
-                graphics.fill(SEARCH_CLEAR_X - 2, SEARCH_CLEAR_Y + 8, SEARCH_CLEAR_X + 9, SEARCH_CLEAR_Y + 9, 0x44FFFFFF);
-                graphics.fill(SEARCH_CLEAR_X - 2, SEARCH_CLEAR_Y - 2, SEARCH_CLEAR_X - 1, SEARCH_CLEAR_Y + 9, 0x44FFFFFF);
-                graphics.fill(SEARCH_CLEAR_X + 8, SEARCH_CLEAR_Y - 2, SEARCH_CLEAR_X + 9, SEARCH_CLEAR_Y + 9, 0x44FFFFFF);
+                graphics.fill(SEARCH_CLEAR_X - 2, SEARCH_CLEAR_Y - 2, SEARCH_CLEAR_X + 9, SEARCH_CLEAR_Y + 9, 0x222E8B6E);
             }
             blitWidget(graphics, SEARCH_CLEAR_X, SEARCH_CLEAR_Y, ICON_CLEAR_U, ICON_ROW_V, 7, 7);
         }
@@ -745,7 +744,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             boolean hovered = inRect(localMouseX, localMouseY, cx, CHIP_Y, CHIP_W, CHIP_H);
             int u = (selected ? CHIP_SELECTED_U : CHIP_NORMAL_U) + i * 12;
             if (hovered && !selected) {
-                graphics.fill(cx + 1, CHIP_Y, cx + CHIP_W - 1, CHIP_Y + CHIP_H, 0x26FFFFFF);
+                graphics.fill(cx + 1, CHIP_Y + 1, cx + CHIP_W - 1, CHIP_Y + CHIP_H - 1, 0x142E8B6E);
             }
             blitWidget(graphics, cx, CHIP_Y, u, CHIP_V, CHIP_W, CHIP_H);
         }
@@ -849,13 +848,13 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         }
         int thumbH = this.scrollbarThumbHeight();
         int thumbY = y + (int) Math.round((VftLayout.SCROLL_H - thumbH) * (sync.scrollRow() / (double) max));
-        int color = this.draggingScrollbar ? 0xFF6FD3A8 : 0xFF3C8B71;
+        int color = this.draggingScrollbar ? 0xFF3AA583 : 0xFF2E8B6E;
         int left = x + 2;
         int right = x + 6;
         graphics.fill(left, thumbY + 1, right, thumbY + thumbH - 1, color);
         graphics.fill(left - 1, thumbY + 2, right + 1, thumbY + thumbH - 2, color);
-        graphics.fill(left, thumbY, right, thumbY + 1, 0xFF8FE6BE);
-        graphics.fill(left, thumbY + thumbH - 1, right, thumbY + thumbH, 0xFF1F5B47);
+        graphics.fill(left, thumbY, right, thumbY + 1, 0xFF8FD9C0);
+        graphics.fill(left, thumbY + thumbH - 1, right, thumbY + thumbH, 0xFF1F6B54);
     }
 
     private void renderTradeSlots(GuiGraphicsExtractor graphics, int localMouseX, int localMouseY) {
@@ -874,6 +873,11 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         }
     }
 
+    private void renderInventoryLabel(GuiGraphicsExtractor graphics) {
+        blitWidget(graphics, VftLayout.INV_X, VftLayout.INV_LABEL_Y, ICON_GEM_U, ICON_B_V, 8, 8);
+        graphics.text(this.font, "物品栏", VftLayout.INV_X + 11, VftLayout.INV_LABEL_Y, TEXT_GRAY, false);
+    }
+
     // ------------------------------------------------------------------
     // Right trade panel
     // ------------------------------------------------------------------
@@ -881,9 +885,9 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private void renderRightPanel(GuiGraphicsExtractor graphics) {
         ClientTradeSync sync = ClientTradeSync.INSTANCE;
         int centerX = VftLayout.RIGHT_PANEL_X + VftLayout.RIGHT_PANEL_W / 2;
-        blitWidget(graphics, 213, 16, ICON_GEM_U, ICON_B_V, 8, 8);
+        blitWidget(graphics, 213, VftLayout.SLOT_TITLE_Y, ICON_GEM_U, ICON_B_V, 8, 8);
         graphics.centeredText(this.font, "支付", 233, VftLayout.SLOT_TITLE_Y, TEXT_GOLD);
-        blitWidget(graphics, 282, 16, ICON_STAR_U, ICON_B_V, 8, 8);
+        blitWidget(graphics, 282, VftLayout.SLOT_TITLE_Y, ICON_STAR_U, ICON_B_V, 8, 8);
         graphics.centeredText(this.font, "获得", 303, VftLayout.SLOT_TITLE_Y, TEXT_GOLD);
         blitWidget(graphics, VftLayout.ARROW_X - 2, VftLayout.ARROW_Y - 1, ICON_ARROW_U, ICON_B_V, 18, 10);
         if (sync.progressKnown()) {
@@ -921,8 +925,8 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
                 ? innerW
                 : Mth.clamp((int) Math.round((double) sync.progressXp() * innerW / span), 0, innerW);
         if (filled > 0) {
-            graphics.fillGradient(x, XP_BAR_Y + 1, x + filled, XP_BAR_Y + 4, 0xFF8FE6BE, 0xFF2A8F63);
-            graphics.fill(x, XP_BAR_Y + 1, x + filled, XP_BAR_Y + 2, 0xFFC9F7DF);
+            graphics.fillGradient(x, XP_BAR_Y + 1, x + filled, XP_BAR_Y + 4, 0xFF6FD1B0, 0xFF2E8B6E);
+            graphics.fill(x, XP_BAR_Y + 1, x + filled, XP_BAR_Y + 2, 0xFFB9F0DC);
         }
     }
 
@@ -961,11 +965,11 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         List<FormattedCharSequence> redLines = error == null
                 ? List.of()
                 : this.font.split(Component.literal(error), VftLayout.PROMPT_W);
-        int redCount = Math.min(redLines.size(), 3);
+        int redCount = Math.min(redLines.size(), 2);
         List<FormattedCharSequence> greenLines = notice == null
                 ? List.of()
                 : this.font.split(Component.literal(notice), VftLayout.PROMPT_W);
-        int greenCount = Math.min(greenLines.size(), 3 - redCount);
+        int greenCount = Math.min(greenLines.size(), 2 - redCount);
         int count = greenCount + redCount;
         if (count <= 0) {
             return;
@@ -1012,7 +1016,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
         long elapsed = System.currentTimeMillis() - this.dialogOpenedAtMs;
         float t = Math.max(0.0F, Math.min(1.0F, elapsed / (float) DIALOG_ANIM_MS));
         float eased = 1.0F - (1.0F - t) * (1.0F - t);
-        int backdropAlpha = ((int) (0x9C * eased)) << 24;
+        int backdropAlpha = ((int) (0x66 * eased)) << 24;
         graphics.fill(0, 0, this.width, this.height, backdropAlpha);
         int dx = this.leftPos + this.dialogX();
         int dy = this.topPos + this.dialogY() + (int) Math.round((1.0F - eased) * 8.0F);
@@ -1037,7 +1041,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
     private void drawDialogButton(GuiGraphicsExtractor graphics, int x, int y, String label, boolean disabled, boolean hovered, boolean confirm) {
         int u = (confirm ? DLG_CONFIRM_U : DLG_CANCEL_U) + (disabled ? 168 : (hovered ? 84 : 0));
         blitWidget(graphics, x, y, u, DLG_BTN_V, DLG_BTN_W, DLG_BTN_H);
-        int color = disabled ? TEXT_DISABLED : 0xFFFFFFFF;
+        int color = disabled ? TEXT_DISABLED : (confirm ? 0xFFFFFFFF : TEXT_DARK);
         graphics.centeredText(this.font, label, x + DLG_BTN_W / 2, y + 5, color);
     }
 
@@ -1247,7 +1251,7 @@ public class CustomMerchantScreen extends AbstractContainerScreen<CustomMerchant
             }
             graphics.blit(RenderPipelines.GUI_TEXTURED, WIDGET_TEXTURE, this.getX(), this.getY(), (float) u, 0.0F,
                     BTN_W, BTN_H, WIDGET_TEX_W, WIDGET_TEX_H);
-            int color = this.active ? 0xFFFFFFFF : TEXT_DISABLED;
+            int color = this.active ? (this.kind == 0 ? 0xFFFFFFFF : TEXT_BATCH) : TEXT_DISABLED;
             graphics.centeredText(Minecraft.getInstance().font, this.getMessage(), this.getX() + BTN_W / 2, this.getY() + 5, color);
         }
 
