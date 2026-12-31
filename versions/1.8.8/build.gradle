@@ -1,0 +1,39 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+    }
+}
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+version = '1.6.0'
+group = 'com.example.villagerfulltrades'
+archivesBaseName = 'villagerfulltrades'
+
+minecraft {
+    version = '1.8.8-11.15.0.1655'
+    runDir = 'run'
+    mappings = 'stable_20'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('mcmod.info') {
+        expand 'version': project.version
+    }
+}
+
+compileJava {
+    sourceCompatibility = 1.8
+    targetCompatibility = 1.8
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes 'ModSide': 'BOTH'
+    }
+}

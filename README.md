@@ -8,67 +8,86 @@
 
 ---
 
-## 多版本兼容（1.5.0）
+## 多版本兼容（1.6.0）
 
-自 1.5.0 起，仓库按 Minecraft 版本拆分为独立构建模块，产物统一放在 `dist/`。不同年代的游戏 API 差异极大，兼容分为三档：
+仓库按 Minecraft 版本拆分为独立构建模块，产物统一放在 `dist/`。当前共 28 个 JAR，覆盖下列 30 个 Minecraft 版本（26.1 的 JAR 同时覆盖 26.1.1 / 26.1.2）。不同年代的 API 差异极大，兼容分为两档：
 
-| Minecraft | 加载器 / Java | 产物 | 兼容级别 |
+### 完整功能档（自定义 9×5 界面 + 搜索 + 等级解锁 + 持续购买 + 强制握手）
+
+| Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.3.jar` | 完整功能：数据驱动全量展开、9×5 自定义界面、搜索、等级解锁、持续购买、强制握手 |
-| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.2.jar` | 完整功能（数据驱动交易，采样式全量展开） |
-| 26.1 | Fabric / Java 25 | `villagerfulltrades-1.5.0-mc26.1.jar` | 完整功能（数据驱动交易，采样式全量展开） |
-| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.5.0-mc1.21.11.jar` | 完整功能（硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面） |
-| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.5.0-mc1.21.1.jar` | 完整功能（硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面） |
-| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.5.0-mc1.20.4-core.jar` | 核心兼容：全量交易（原版交易界面） |
-| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.5.0-mc1.20.1-core.jar` | 核心兼容：全量交易（原版交易界面） |
-| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.5.0-mc1.16.5-core.jar` | 核心兼容：全量交易（原版交易界面） |
-| 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.5.0-mc1.12.2-core.jar` | 核心兼容：全量交易（原版交易界面，Forge 事件注入） |
-| 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.5.0-mc1.8.9-core.jar` | 核心兼容：全量交易（原版交易界面，实体入世界时注入） |
-| 1.8.2 | Forge 1.8 / Java 8 | 暂未产出 | 遗留 ForgeGradle 1.2 工具链依赖已下线的 Mojang S3 下载地址，构建模块保留在 `versions/1.8.2` 作为待完成项 |
+| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.3.jar` | 原始基线，数据驱动交易 |
+| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
+| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
+| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
+| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.1.jar` | 同上 |
+| 1.21 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
 
-### 各档说明
+### 核心兼容档（全量交易展开，使用原版交易界面）
 
-- **完整功能档（26.1–26.3、1.21.11、1.21.1）**：保留原有全部玩家可见规则——FULL/LEGACY 判定与持久化、批量去重（相同产出+支付物种类只列一次、同附魔只留最高等级）、新生成村民 5×等级解锁、9×5 自定义交易界面、搜索、持续购买、强制双端握手与分块同步。26.x 直接基于数据驱动 `VillagerTrade`；1.21.11/1.21.1 没有数据驱动交易，改为对 `VillagerTrades.ItemListing` 做确定性采样来穷举随机身份（附魔书、药箭、染色护甲、迷之炖菜、附魔装备等），其余逻辑复用同一套协议、菜单与界面。
-- **核心兼容档（1.16.5–1.20.4 Fabric、1.12.2/1.8.9 Forge）**：服务端对每个职业等级（流浪商人则全部）的硬编码交易条目做同样的采样/展开与去重，并把全部变体注入原版交易列表；玩家使用原版交易界面浏览与购买。此档不包含自定义 9×5 界面、等级解锁、持续购买与强制握手。Fabric 版本保留 FULL/LEGACY 标记（旧存档加载的实体继续原版交易），Forge 版本对所有村民生效。
-- **客户端/服务端**：完整功能档为双端模组，两端必须安装同一版本 JAR；核心兼容档只改服务端交易逻辑，客户端可不安装（Fabric 版在纯客户端环境不会生效交易改动）。
+此档对每个职业等级（流浪商人则全部）的硬编码/数据驱动交易条目做确定性采样，展开所有随机身份（附魔书、药箭、染色护甲、迷之炖菜、附魔装备等），按“相同产出+支付物种类只列一次、同附魔只留最高等级”去重后注入交易列表。**不包含自定义 9×5 界面、等级解锁、持续购买、强制握手。**
 
-### 目录结构
+| Minecraft | 加载器 / Java | 产物 | 说明 |
+|---|---|---|---|
+| 26.4.1 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.4.1.jar` | 数据驱动交易采样；需 Gradle 9.8 + Loom 1.19.7 构建 |
+| 26.4 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.4.jar` | 同上，声明 `~26.4` |
+| 1.21.10 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.10-core.jar` | 旧包名 `world.entity.npc`，1.21.5 系交易 API |
+| 1.21.8 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.8-core.jar` | 1.21.5 系源码适配 |
+| 1.21.7 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.7-core.jar` | 同上 |
+| 1.21.6 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.6-core.jar` | 同上 |
+| 1.21.5 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.5-core.jar` | ResourceKey 交易表、Holder 职业、Optional NBT |
+| 1.21.4 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.4-core.jar` | ItemCost + DataComponents |
+| 1.21.3 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.3-core.jar` | 同上 |
+| 1.20.6 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.6-core.jar` | ItemCost + DataComponents（Enchantment 取值） |
+| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.4-core.jar` | ItemStack 代价 + NBT 组件 |
+| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.1-core.jar` | ItemStack 代价 + NBT |
+| 1.20 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20-core.jar` | 由 1.20.1 源码适配编译 |
+| 1.19.4 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19.4-core.jar` | 旧 `Entity.level` 字段访问 |
+| 1.19.2 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19.2-core.jar` | 由 1.19.4 源码适配编译 |
+| 1.19 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19-core.jar` | 由 1.19.2 源码适配编译 |
+| 1.18.2 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.18.2-core.jar` | `java.util.Random`（无 RandomSource） |
+| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.6.0-mc1.16.5-core.jar` | Java 8 语法、无 ItemCost/DataComponents |
+| 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.6.0-mc1.12.2-core.jar` | `MerchantTradeOffersEvent` 注入，按职业等级展开 |
+| 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.6.0-mc1.8.9-core.jar` | `EntityJoinWorldEvent` 时采样 `DEFAULT_TRADE_LIST_MAP` |
+| 1.8.8 | Forge 11.15.0 / Java 8 | `villagerfulltrades-1.6.0-mc1.8.8-core.jar` | 与 1.8.9 同源码；SRG 字段一致 |
+| 1.7.10 | Forge 10.13.4 / Java 8 | `villagerfulltrades-1.6.0-mc1.7.10-core.jar` | 无职业等级：对原版生成方法采样 5000 次合并全部变体 |
+
+### 说明与限制
+
+- **FULL/LEGACY**：Fabric 核心档保留新旧实体标记（旧存档已加载实体继续原版交易）；Forge 核心档（1.7.10–1.12.2）对所有村民生效；1.8.8/1.8.9 在实体进入世界时展开。
+- **客户端/服务端**：完整功能档为双端模组，两端必须安装同一版本 JAR；核心兼容档只改服务端交易逻辑，客户端可不安装（Fabric 版纯客户端无效）。
+- **26.1.1 / 26.1.2**：经核对 Fabric API 0.155.0+26.1.2 的 `game_versions` 明确包含 `26.1 / 26.1.1 / 26.1.2`，26.1 完整功能 JAR 已直接兼容，按“已兼容则跳过”未重复构建。
+- **1.8.2**（上一轮遗留）：遗留 ForgeGradle 1.2 工具链依赖已下线的 Mojang S3 下载地址，仍未产出；模块保留在 `versions/1.8.2`。它不在本轮新增清单中。
+- 所有版本均**编译通过并产出 JAR**，尚未进行游戏内实测。
+
+### 目录与构建
 
 ```
-src/                         26.3 完整功能源码（根 Gradle 工程）
-versions/26.1/               26.1 模块（独立 Gradle 工程）
-versions/26.2/               26.2 模块
-versions/1.21.11/            1.21.11 完整功能模块
-versions/1.21.1/             1.21.1 完整功能模块
-versions/1.20.4/             1.20.4 核心兼容模块
-versions/1.20.1/             1.20.1 核心兼容模块
-versions/1.16.5/             1.16.5 核心兼容模块（Java 8）
-versions/1.12.2/             1.12.2 Forge 核心兼容模块（RetroFuturaGradle 2.0.4）
-versions/1.8.9/              1.8.9 Forge 核心兼容模块（ForgeGradle 2.1 + Gradle 4.10.3 + JDK 8）
-versions/1.8.2/              1.8.2 Forge 模块（未完成构建）
-dist/                        已构建产物
-build-all.sh                 批量构建脚本
+src/                26.3 完整功能源码（根 Gradle 工程）
+versions/<mc版本>/  各版本独立 Gradle 工程（1.12.2/1.7.10 用 RFG 2.0.4；1.8.8/1.8.9 用 ForgeGradle 2.1）
+dist/               全部 1.6.0 产物
+build-all.sh        批量构建脚本
 ```
-
-### 构建
 
 ```bash
-# 26.3（根工程，JDK 25）
+# 26.3 / 普通 Fabric 模块（JDK 25 运行 Gradle 9.7.1）
 ./gradlew clean build
-
-# 26.1 / 26.2 / 1.21.11 / 1.21.1 / 1.20.4 / 1.20.1 / 1.16.5（各模块内执行，需要 JDK 25 运行 Gradle）
 cd versions/1.21.11 && ./gradlew clean build
 
-# 1.12.2（RFG 2.0.4 需要 JDK 25 运行 Gradle，编译工具链为 JDK 8）
+# 26.4 / 26.4.1（需要 Gradle 9.8.0 + Loom 1.19.7）
+cd versions/26.4.1 && gradle clean build
+
+# 1.12.2（RFG 2.0.4，JDK 25 运行 Gradle，编译工具链 JDK 8）
 cd versions/1.12.2 && ./gradlew clean compileJava reobfJar
 
-# 1.8.9（需要 Gradle 4.10.3 + JDK 8）
-cd versions/1.8.9 && gradle clean build
+# 1.7.10（RFG 2.0.4 需额外 JDK 17 供反编译工具链使用）
+cd versions/1.7.10 && ./gradlew clean compileJava reobfJar -Porg.gradle.java.installations.paths="<jdk17>,<jdk25>,<jdk8>"
+
+# 1.8.8 / 1.8.9（Gradle 4.10.3 + JDK 8）
+cd versions/1.8.9 && gradle clean build -x downloadClient -x downloadServer
 ```
 
-也可直接运行 `./build-all.sh`（按本机环境变量 `VFT_JDK25`、`VFT_JDK8`、`VFT_GRADLE4` 定位工具链）。
-
----
+也可运行 `./build-all.sh`（环境变量 `VFT_JDK25`、`VFT_JDK8`、`VFT_JDK17`、`VFT_GRADLE4`、`VFT_GRADLE98` 可覆盖工具链路径）。
 
 ## 特性一览
 

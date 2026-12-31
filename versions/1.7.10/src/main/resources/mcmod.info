@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "villagerfulltrades",
+    "name": "Villager Full Trades",
+    "description": "Core full-trade compatibility build for Minecraft 1.7.10 (Forge).",
+    "version": "${version}",
+    "mcversion": "1.7.10",
+    "authorList": ["Villager Full Trades"],
+    "type": "code"
+  }
+]

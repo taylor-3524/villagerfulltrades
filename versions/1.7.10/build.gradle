@@ -1,0 +1,44 @@
+buildscript {
+    repositories {
+        maven { name = 'GTNH Maven'; url = 'https://nexus.gtnewhorizons.com/repository/public/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.gtnewhorizons:retrofuturagradle:2.0.4'
+    }
+}
+
+apply plugin: 'java'
+apply plugin: 'com.gtnewhorizons.retrofuturagradle'
+
+version = '1.6.0'
+group = 'com.example.villagerfulltrades'
+base { archivesName = 'villagerfulltrades' }
+
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(8))
+}
+
+minecraft {
+    mcVersion = '1.7.10'
+    username = 'Developer'
+}
+
+tasks.named('compileJava') {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Jar).configureEach {
+    manifest {
+        attributes(['ModSide': 'BOTH'])
+    }
+}
+
+def modVersion = project.version
+processResources {
+    inputs.property 'version', modVersion
+    filesMatching('mcmod.info') {
+        expand 'version': modVersion
+    }
+}
