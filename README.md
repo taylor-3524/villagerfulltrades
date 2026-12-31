@@ -8,7 +8,7 @@
 
 ---
 
-## 多版本兼容（26.x 1.8.0 / 其余 1.7.0）
+## 多版本兼容（26.x 1.8.1 / 其余 1.7.0）
 
 ### 26.x 界面美化与交互优化（1.7.1）
 
@@ -20,6 +20,11 @@
 - **线条对齐**：美术资源改为 1x 原生整数坐标绘制（`tools/gen_vft_art.py`），去掉了 2x 缩放取样导致的模糊与 1px 偏移；格子、槽位、分隔线均与物品/按钮坐标逐像素对齐。
 - **美术资源**：`assets/villagerfulltrades/textures/gui/vft_background.png` 与 `vft_widgets.png` 重新生成；主按钮为实心祖母绿，持续购买为浅金描边按钮，禁用态为浅灰。
 - **交互保留并优化**：4 个筛选图标（全部/可购买/待解锁/已售罄）、搜索放大镜与一键清空、`/` 或 `Ctrl+F` 聚焦搜索、方向键移动琥珀色光标、`PageUp/PageDown`、`Home/End`、`Enter/空格` 选择、`Shift+Enter` 批量填充、解锁弹窗淡入动画与点击音效。
+
+### 26.x 解锁判定修复（1.8.1）
+
+- 修复新生成的无职业村民（含自然生成/繁殖的幼年村民）在保存重载后才就职（例如放置酿造台成为牧师）时被误判为 LEGACY、从而所有商品免解锁的问题。
+- 现在村民一进入世界就立即写入 FULL 标记（无职业时交易池为空，就职后重建），重载后不会丢失标记；只有安装模组前旧存档里已存在的实体才保持 LEGACY 免解锁。
 
 ### 26.x 箱子代付（1.8.0）
 
@@ -37,9 +42,9 @@
 
 | Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.8.0-mc26.3.jar` | 原始基线，数据驱动交易 |
-| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.8.0-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
-| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.8.0-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
+| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.3.jar` | 原始基线，数据驱动交易 |
+| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
+| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.8.1-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
 | 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
 | 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.1.jar` | 同上 |
 | 1.21 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
@@ -86,7 +91,7 @@
 ```
 src/                26.3 完整功能源码（根 Gradle 工程）
 versions/<mc版本>/  各版本独立 Gradle 工程（1.12.2/1.7.10 用 RFG 2.0.4；1.8.8/1.8.9 用 ForgeGradle 2.1）
-dist/               全部产物（26.1/26.2/26.3 为 1.8.0，其余为 1.7.0）
+dist/               全部产物（26.1/26.2/26.3 为 1.8.1，其余为 1.7.0）
 build-all.sh        批量构建脚本
 ```
 

@@ -86,13 +86,11 @@ public final class FullTradeManager {
         if (data.mode != VillagerVftData.MODE_UNMARKED || data.loadedFromDisk) {
             return;
         }
-        if (entity instanceof Villager villager) {
-            if (isUnemployed(villager)) {
-                return;
-            }
-        } else if (!(entity instanceof WanderingTrader)) {
+        if (!(entity instanceof Villager) && !(entity instanceof WanderingTrader)) {
             return;
         }
+        // Mark freshly spawned villagers FULL immediately, even while jobless: otherwise a jobless
+        // fresh villager saved to disk would lose its marker and later turn LEGACY when employed.
         data.mode = VillagerVftData.MODE_FULL;
         buildFull(entity, level);
     }
@@ -119,9 +117,6 @@ public final class FullTradeManager {
         if (data.loadedFromDisk) {
             data.mode = VillagerVftData.MODE_LEGACY;
             return false;
-        }
-        if (entity instanceof Villager villager && isUnemployed(villager)) {
-            return true;
         }
         data.mode = VillagerVftData.MODE_FULL;
         buildFull(entity, level);

@@ -80,16 +80,12 @@ public final class FullTradeManager {
         if (data.mode != VillagerVftData.MODE_UNMARKED || data.loadedFromDisk) {
             return;
         }
-        if (entity instanceof Villager villager) {
-            boolean unemployed = villager.getVillagerData().profession().unwrapKey()
-                    .map(key -> key.equals(VillagerProfession.NONE) || key.equals(VillagerProfession.NITWIT))
-                    .orElse(false);
-            if (unemployed) {
-                return;
-            }
-        } else if (!(entity instanceof WanderingTrader)) {
+        if (!(entity instanceof Villager) && !(entity instanceof WanderingTrader)) {
             return;
         }
+        // Mark every freshly spawned villager as FULL immediately, including jobless / nitwit ones.
+        // Otherwise a fresh jobless villager saved before taking a profession would be loaded from disk
+        // without a mode marker and later classified as LEGACY when it becomes e.g. a cleric.
         data.mode = VillagerVftData.MODE_FULL;
         buildFull(entity, level);
     }
@@ -118,15 +114,7 @@ public final class FullTradeManager {
             data.mode = VillagerVftData.MODE_LEGACY;
             return false;
         }
-        // Freshly spawned entity
-        if (entity instanceof Villager villager) {
-            boolean unemployed = villager.getVillagerData().profession().unwrapKey()
-                    .map(key -> key.equals(VillagerProfession.NONE) || key.equals(VillagerProfession.NITWIT))
-                    .orElse(false);
-            if (unemployed) {
-                return true;
-            }
-        }
+        // Freshly spawned entity (including jobless villagers waiting for a job site): mark FULL right away.
         data.mode = VillagerVftData.MODE_FULL;
         buildFull(entity, level);
         return true;
