@@ -7,7 +7,7 @@ JDK8="${VFT_JDK8:-/d/soft/install/JDK8}"
 JDK17="${VFT_JDK17:-/f/tools/jdk17/jdk-17.0.21.1+2}"
 GRADLE4="${VFT_GRADLE4:-/f/tools/gradle-4.10.3/bin/gradle}"
 GRADLE98="${VFT_GRADLE98:-/f/tools/gradle-9.8.0/bin/gradle}"
-VERSION="1.6.0"
+VERSION="1.7.0"
 mkdir -p "$ROOT/dist"
 
 build_fabric() { # dir, dist-suffix, gradle-bin

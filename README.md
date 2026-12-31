@@ -8,7 +8,18 @@
 
 ---
 
-## 多版本兼容（1.6.0）
+## 多版本兼容（1.7.0）
+
+### 26.x 界面美化与交互优化（1.7.0）
+
+26.1 / 26.2 / 26.3 的完整功能版本换用了全新的「翡翠商栈」主题界面（26.4 / 26.4.1 目前仍是核心兼容档，使用原版交易界面，不包含自定义界面）：
+
+- **美术资源**：`assets/villagerfulltrades/textures/gui/vft_background.png`（340×230 整窗背景：深翡翠圆角窗框、金色描边、暗色交易格与背包格、内嵌搜索框/提示气泡/经验条底槽）与 `vft_widgets.png`（按钮三态、筛选图标、锁标记、箭头、宝石/星标、弹窗图标、悬停/选中/键盘光标描边）。可用 `tools/gen_vft_art.py` 重新生成。
+- **主题配色**：深翡翠 + 暖金 + 米白文字，替换原先灰色面板；确认购买为翡翠渐变按钮、持续购买为琥珀金按钮，禁用态去饱和并置灰文字。
+- **筛选图标**：搜索框右侧新增 4 个快捷筛选图标（全部 / 可购买 / 待解锁 / 已售罄），带数量与含义提示，与关键词搜索叠加生效。
+- **搜索体验**：缩短搜索框并内嵌放大镜与一键清空按钮；按 `/` 或 `Ctrl+F` 聚焦搜索，`Enter` 退出输入。
+- **键盘操作**：打开列表后可用方向键移动高亮光标（青色描边）、`PageUp/PageDown` 翻页、`Home/End` 跳转首尾、`Enter/空格` 选中或进入解锁流程，`Shift+Enter` 批量填充；悬停提示中增加操作提示。
+- **状态反馈**：加载中显示动态省略点与宝石图标；空列表给出下一步提示；解锁确认框带淡入与轻微下滑动画；购买按钮增加点击音效；未解锁商品右上角显示金色小锁标记。
 
 仓库按 Minecraft 版本拆分为独立构建模块，产物统一放在 `dist/`。当前共 28 个 JAR，覆盖下列 30 个 Minecraft 版本（26.1 的 JAR 同时覆盖 26.1.1 / 26.1.2）。不同年代的 API 差异极大，兼容分为两档：
 
@@ -16,12 +27,12 @@
 
 | Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.3.jar` | 原始基线，数据驱动交易 |
-| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
-| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
-| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
-| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.1.jar` | 同上 |
-| 1.21 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
+| 26.3 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.3.jar` | 原始基线，数据驱动交易 |
+| 26.2 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.2.jar` | 数据驱动交易，采样式全量展开 |
+| 26.1 / 26.1.1 / 26.1.2 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.1.jar` | 同一个 JAR：Fabric API 0.155.0+26.1.2 同时支持 26.1/26.1.1/26.1.2，模组声明 `~26.1` |
+| 1.21.11 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.11.jar` | 硬编码 `VillagerTrades` 采样式全量展开 + 自定义界面 |
+| 1.21.1 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.1.jar` | 同上 |
+| 1.21 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.jar` | 由 1.21.1 完整源码适配编译 |
 
 ### 核心兼容档（全量交易展开，使用原版交易界面）
 
@@ -29,28 +40,28 @@
 
 | Minecraft | 加载器 / Java | 产物 | 说明 |
 |---|---|---|---|
-| 26.4.1 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.4.1.jar` | 数据驱动交易采样；需 Gradle 9.8 + Loom 1.19.7 构建 |
-| 26.4 | Fabric / Java 25 | `villagerfulltrades-1.6.0-mc26.4.jar` | 同上，声明 `~26.4` |
-| 1.21.10 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.10-core.jar` | 旧包名 `world.entity.npc`，1.21.5 系交易 API |
-| 1.21.8 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.8-core.jar` | 1.21.5 系源码适配 |
-| 1.21.7 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.7-core.jar` | 同上 |
-| 1.21.6 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.6-core.jar` | 同上 |
-| 1.21.5 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.5-core.jar` | ResourceKey 交易表、Holder 职业、Optional NBT |
-| 1.21.4 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.4-core.jar` | ItemCost + DataComponents |
-| 1.21.3 | Fabric / Java 21 | `villagerfulltrades-1.6.0-mc1.21.3-core.jar` | 同上 |
-| 1.20.6 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.6-core.jar` | ItemCost + DataComponents（Enchantment 取值） |
-| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.4-core.jar` | ItemStack 代价 + NBT 组件 |
-| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20.1-core.jar` | ItemStack 代价 + NBT |
-| 1.20 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.20-core.jar` | 由 1.20.1 源码适配编译 |
-| 1.19.4 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19.4-core.jar` | 旧 `Entity.level` 字段访问 |
-| 1.19.2 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19.2-core.jar` | 由 1.19.4 源码适配编译 |
-| 1.19 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.19-core.jar` | 由 1.19.2 源码适配编译 |
-| 1.18.2 | Fabric / Java 17 | `villagerfulltrades-1.6.0-mc1.18.2-core.jar` | `java.util.Random`（无 RandomSource） |
-| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.6.0-mc1.16.5-core.jar` | Java 8 语法、无 ItemCost/DataComponents |
-| 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.6.0-mc1.12.2-core.jar` | `MerchantTradeOffersEvent` 注入，按职业等级展开 |
-| 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.6.0-mc1.8.9-core.jar` | `EntityJoinWorldEvent` 时采样 `DEFAULT_TRADE_LIST_MAP` |
-| 1.8.8 | Forge 11.15.0 / Java 8 | `villagerfulltrades-1.6.0-mc1.8.8-core.jar` | 与 1.8.9 同源码；SRG 字段一致 |
-| 1.7.10 | Forge 10.13.4 / Java 8 | `villagerfulltrades-1.6.0-mc1.7.10-core.jar` | 无职业等级：对原版生成方法采样 5000 次合并全部变体 |
+| 26.4.1 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.4.1.jar` | 数据驱动交易采样；需 Gradle 9.8 + Loom 1.19.7 构建 |
+| 26.4 | Fabric / Java 25 | `villagerfulltrades-1.7.0-mc26.4.jar` | 同上，声明 `~26.4` |
+| 1.21.10 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.10-core.jar` | 旧包名 `world.entity.npc`，1.21.5 系交易 API |
+| 1.21.8 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.8-core.jar` | 1.21.5 系源码适配 |
+| 1.21.7 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.7-core.jar` | 同上 |
+| 1.21.6 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.6-core.jar` | 同上 |
+| 1.21.5 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.5-core.jar` | ResourceKey 交易表、Holder 职业、Optional NBT |
+| 1.21.4 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.4-core.jar` | ItemCost + DataComponents |
+| 1.21.3 | Fabric / Java 21 | `villagerfulltrades-1.7.0-mc1.21.3-core.jar` | 同上 |
+| 1.20.6 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.6-core.jar` | ItemCost + DataComponents（Enchantment 取值） |
+| 1.20.4 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.4-core.jar` | ItemStack 代价 + NBT 组件 |
+| 1.20.1 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20.1-core.jar` | ItemStack 代价 + NBT |
+| 1.20 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.20-core.jar` | 由 1.20.1 源码适配编译 |
+| 1.19.4 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19.4-core.jar` | 旧 `Entity.level` 字段访问 |
+| 1.19.2 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19.2-core.jar` | 由 1.19.4 源码适配编译 |
+| 1.19 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.19-core.jar` | 由 1.19.2 源码适配编译 |
+| 1.18.2 | Fabric / Java 17 | `villagerfulltrades-1.7.0-mc1.18.2-core.jar` | `java.util.Random`（无 RandomSource） |
+| 1.16.5 | Fabric / Java 8 | `villagerfulltrades-1.7.0-mc1.16.5-core.jar` | Java 8 语法、无 ItemCost/DataComponents |
+| 1.12.2 | Forge 14.23.5 / Java 8 | `villagerfulltrades-1.7.0-mc1.12.2-core.jar` | `MerchantTradeOffersEvent` 注入，按职业等级展开 |
+| 1.8.9 | Forge 11.15.1 / Java 8 | `villagerfulltrades-1.7.0-mc1.8.9-core.jar` | `EntityJoinWorldEvent` 时采样 `DEFAULT_TRADE_LIST_MAP` |
+| 1.8.8 | Forge 11.15.0 / Java 8 | `villagerfulltrades-1.7.0-mc1.8.8-core.jar` | 与 1.8.9 同源码；SRG 字段一致 |
+| 1.7.10 | Forge 10.13.4 / Java 8 | `villagerfulltrades-1.7.0-mc1.7.10-core.jar` | 无职业等级：对原版生成方法采样 5000 次合并全部变体 |
 
 ### 说明与限制
 
@@ -65,7 +76,7 @@
 ```
 src/                26.3 完整功能源码（根 Gradle 工程）
 versions/<mc版本>/  各版本独立 Gradle 工程（1.12.2/1.7.10 用 RFG 2.0.4；1.8.8/1.8.9 用 ForgeGradle 2.1）
-dist/               全部 1.6.0 产物
+dist/               全部 1.7.0 产物
 build-all.sh        批量构建脚本
 ```
 

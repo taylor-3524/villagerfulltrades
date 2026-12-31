@@ -33,6 +33,24 @@ public final class ClientTradeSync {
         FAILED
     }
 
+    /** Client-side quick filter chips in the trade list header. */
+    public enum Filter {
+        ALL("全部交易"),
+        AVAILABLE("可购买"),
+        LOCKED("待解锁"),
+        SOLD_OUT("已售罄");
+
+        private final String label;
+
+        Filter(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return this.label;
+        }
+    }
+
     private State state = State.NONE;
     private int entityId = -1;
     private int syncId = -1;
@@ -55,6 +73,7 @@ public final class ClientTradeSync {
     private int selectedTradeId = -1;
     private int pendingUnlockTradeId = -1;
     private String query = "";
+    private Filter filter = Filter.ALL;
     private int scrollRow;
     private String feedback = "";
     private long feedbackAtMs;
@@ -90,6 +109,7 @@ public final class ClientTradeSync {
         this.selectedTradeId = -1;
         this.pendingUnlockTradeId = -1;
         this.query = "";
+        this.filter = Filter.ALL;
         this.scrollRow = 0;
         this.feedback = "";
         this.feedbackAtMs = 0L;
@@ -178,6 +198,41 @@ public final class ClientTradeSync {
         this.filteredCache = null;
     }
 
+    public Filter filter() {
+        return this.filter;
+    }
+
+    public void setFilter(Filter filter) {
+        this.filter = filter == null ? Filter.ALL : filter;
+        this.scrollRow = 0;
+        this.filteredCache = null;
+    }
+
+    /** Number of entries matching a given filter, ignoring the text query (used by chip tooltips). */
+    public int countForFilter(Filter filter) {
+        int count = 0;
+        for (TradeEntry entry : this.entries) {
+            if (matchesFilter(entry, filter)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean matchesFilter(TradeEntry entry, Filter filter) {
+        switch (filter) {
+            case AVAILABLE:
+                return entry.unlocked() && !entry.soldOut();
+            case LOCKED:
+                return !entry.unlocked() && !entry.soldOut();
+            case SOLD_OUT:
+                return entry.soldOut();
+            case ALL:
+            default:
+                return true;
+        }
+    }
+
     public int scrollRow() {
         return this.scrollRow;
     }
@@ -202,18 +257,23 @@ public final class ClientTradeSync {
 
     private List<TradeEntry> computeFiltered() {
         String trimmed = this.query.trim().toLowerCase(Locale.ROOT);
-        if (trimmed.isEmpty()) {
+        String[] tokens = trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+");
+        if (tokens.length == 0 && this.filter == Filter.ALL) {
             return this.entries;
         }
-        String[] tokens = trimmed.split("\\s+");
         List<TradeEntry> out = new ArrayList<>();
         for (TradeEntry entry : this.entries) {
-            String text = searchText(entry);
+            if (!matchesFilter(entry, this.filter)) {
+                continue;
+            }
             boolean match = true;
-            for (String token : tokens) {
-                if (!text.contains(token)) {
-                    match = false;
-                    break;
+            if (tokens.length > 0) {
+                String text = searchText(entry);
+                for (String token : tokens) {
+                    if (!text.contains(token)) {
+                        match = false;
+                        break;
+                    }
                 }
             }
             if (match) {
